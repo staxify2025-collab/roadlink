@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, type ChangeEvent, type FC } from 'react';
 import { Input } from '@/components/ui/input';
@@ -5,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
 import { Download } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 interface FieldBookRow {
   id: number;
@@ -86,11 +88,11 @@ const FieldBookTable: FC = () => {
             Export CSV
           </Button>
         </div>
-        <CardDescription>Enter your field data below. The table is scrollable.</CardDescription>
+        <CardDescription>Enter your field data below. The table is scrollable horizontally and vertically.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ScrollArea className="w-full whitespace-nowrap rounded-md border">
-          <Table className="min-w-full">
+        <ScrollArea className="w-full rounded-md border"> {/* Removed whitespace-nowrap */}
+          <Table className="whitespace-nowrap"> {/* Added whitespace-nowrap, removed min-w-full */}
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[50px] sticky left-0 bg-card z-10">Row</TableHead>
@@ -120,10 +122,11 @@ const FieldBookTable: FC = () => {
             </TableBody>
           </Table>
           <ScrollBar orientation="horizontal" />
+          <ScrollBar orientation="vertical" />
         </ScrollArea>
       </CardContent>
     </Card>
   );
 };
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
 export default FieldBookTable;

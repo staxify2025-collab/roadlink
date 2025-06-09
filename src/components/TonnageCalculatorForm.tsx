@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, type FormEvent, type ChangeEvent } from 'react';
 import { Input } from '@/components/ui/input';
@@ -5,19 +6,17 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Calculator } from 'lucide-react';
+import { Calculator, Waves } from 'lucide-react'; // Replaced Ruler with Waves for area
 
 interface FormData {
-  length: string;
-  width: string;
+  areaSY: string; // Changed from length & width
   thickness: string;
   density: string;
 }
 
 const TonnageCalculatorForm = () => {
   const [formData, setFormData] = useState<FormData>({
-    length: '',
-    width: '',
+    areaSY: '',
     thickness: '',
     density: '145', // Default density for HMA in lbs/ft³
   });
@@ -34,21 +33,22 @@ const TonnageCalculatorForm = () => {
     setError(null);
     setTonnage(null);
 
-    const lengthFt = parseFloat(formData.length);
-    const widthFt = parseFloat(formData.width);
+    const areaSY = parseFloat(formData.areaSY);
     const thicknessIn = parseFloat(formData.thickness);
     const densityLbsCf = parseFloat(formData.density);
 
-    if (isNaN(lengthFt) || isNaN(widthFt) || isNaN(thicknessIn) || isNaN(densityLbsCf)) {
+    if (isNaN(areaSY) || isNaN(thicknessIn) || isNaN(densityLbsCf)) {
       setError('All input fields must be valid numbers.');
       return;
     }
-    if (lengthFt <= 0 || widthFt <= 0 || thicknessIn <= 0 || densityLbsCf <= 0) {
+    if (areaSY <= 0 || thicknessIn <= 0 || densityLbsCf <= 0) {
       setError('All input values must be positive.');
       return;
     }
 
-    const volumeCf = lengthFt * widthFt * (thicknessIn / 12); // Convert thickness to feet
+    const thicknessFt = thicknessIn / 12; // Convert thickness to feet
+    // Convert area from SY to SF (1 SY = 9 SF), then calculate volume in cubic feet
+    const volumeCf = areaSY * 9 * thicknessFt; 
     const weightLbs = volumeCf * densityLbsCf;
     const calculatedTonnage = weightLbs / 2000; // Convert lbs to tons
 
@@ -62,7 +62,7 @@ const TonnageCalculatorForm = () => {
           <Calculator className="h-6 w-6 text-primary" />
           Asphalt Tonnage Calculator
         </CardTitle>
-        <CardDescription>Calculate the required asphalt tonnage for your project.</CardDescription>
+        <CardDescription>Calculate the required asphalt tonnage based on area and thickness.</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-6">
@@ -73,12 +73,8 @@ const TonnageCalculatorForm = () => {
             </Alert>
           )}
           <div className="space-y-2">
-            <Label htmlFor="length">Length (feet)</Label>
-            <Input id="length" name="length" type="number" value={formData.length} onChange={handleInputChange} placeholder="e.g., 1000" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="width">Width (feet)</Label>
-            <Input id="width" name="width" type="number" value={formData.width} onChange={handleInputChange} placeholder="e.g., 12" required />
+            <Label htmlFor="areaSY">Area (Square Yards)</Label>
+            <Input id="areaSY" name="areaSY" type="number" value={formData.areaSY} onChange={handleInputChange} placeholder="e.g., 1200" required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="thickness">Thickness (inches)</Label>

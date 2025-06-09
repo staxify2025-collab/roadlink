@@ -1,41 +1,90 @@
+
 "use client";
-import { useState, type FormEvent, type ChangeEvent } from 'react';
+import { useState, type FormEvent, type ChangeEvent, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { ClipboardEdit, Save } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { ClipboardEdit, Save, CalendarDays, CloudSun, Thermometer, Clock, Users, HardHat, Truck, Shovel, BarChart3, Ruler, DraftingCompass, AlertTriangle, UserCircle } from 'lucide-react';
 
 interface AldotFormData {
   projectName: string;
   date: string;
-  contractor: string;
+  dayOfWeek: string;
   weather: string;
-  temperature: string;
+  tempHigh: string;
+  tempLow: string;
+  workDayNumber: string;
+  timeWorkStarted: string;
+  timeWorkEnded: string;
+  totalHoursWorked: string;
+  contractor: string;
+  contractorSupt: string;
+  contractorForeman: string;
+  contractorOperators: string;
+  contractorSkilledLaborers: string;
+  contractorUnskilledLaborers: string;
+  engineeringPersonnel: string;
+  eiHours: string;
+  eiVehicleHours: string;
   workPerformed: string;
   equipment: string;
-  manpower: string;
   materialsReceived: string;
+  totalTonnage: string;
+  totalSquareYardage: string;
+  avgRate: string;
+  tackGallons: string;
+  tempStripeBroken: string;
+  tempStripeSolid: string;
   delays: string;
   inspectorName: string;
-  // signature field omitted as it's complex for a simple form
 }
 
 const AldotBc101Form = () => {
   const [formData, setFormData] = useState<AldotFormData>({
     projectName: '',
-    date: new Date().toISOString().split('T')[0], // Default to today's date
-    contractor: '',
+    date: new Date().toISOString().split('T')[0],
+    dayOfWeek: '',
     weather: '',
-    temperature: '',
+    tempHigh: '',
+    tempLow: '',
+    workDayNumber: '',
+    timeWorkStarted: '',
+    timeWorkEnded: '',
+    totalHoursWorked: '',
+    contractor: '',
+    contractorSupt: '',
+    contractorForeman: '',
+    contractorOperators: '',
+    contractorSkilledLaborers: '',
+    contractorUnskilledLaborers: '',
+    engineeringPersonnel: '',
+    eiHours: '',
+    eiVehicleHours: '',
     workPerformed: '',
     equipment: '',
-    manpower: '',
     materialsReceived: '',
+    totalTonnage: '',
+    totalSquareYardage: '',
+    avgRate: '',
+    tackGallons: '',
+    tempStripeBroken: '',
+    tempStripeSolid: '',
     delays: '',
     inspectorName: '',
   });
+
+  useEffect(() => {
+    if (formData.date) {
+      const dateObj = new Date(formData.date + 'T00:00:00'); // Ensure correct date parsing for day of week
+      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
+      setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
+    } else {
+      setFormData(prev => ({...prev, dayOfWeek: ''}));
+    }
+  }, [formData.date]);
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -44,78 +93,196 @@ const AldotBc101Form = () => {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    // In a real app, this would submit the form data
     console.log('ALDOT BC-101 Form Data:', formData);
     alert('Form BC-101 submitted (logged to console).');
   };
 
   return (
-    <Card className="w-full max-w-3xl mx-auto shadow-lg">
+    <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-          <ClipboardEdit className="h-6 w-6 text-primary" />
-          ALDOT Construction Form BC-101 (Simplified)
+          <ClipboardEdit className="h-7 w-7 text-primary" />
+          ALDOT Construction Form BC-101
         </CardTitle>
-        <CardDescription>Fill out the daily construction report details below.</CardDescription>
+        <CardDescription>Daily Construction Report. Fill all applicable fields.</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
-        <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <Label htmlFor="projectName">Project Name/Number</Label>
-              <Input id="projectName" name="projectName" value={formData.projectName} onChange={handleInputChange} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
-              <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} required />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-2">
-              <Label htmlFor="contractor">Contractor</Label>
-              <Input id="contractor" name="contractor" value={formData.contractor} onChange={handleInputChange} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="weather">Weather Conditions</Label>
-              <Input id="weather" name="weather" value={formData.weather} onChange={handleInputChange} placeholder="e.g., Sunny, Cloudy" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="temperature">Temperature (°F)</Label>
-              <Input id="temperature" name="temperature" value={formData.temperature} onChange={handleInputChange} placeholder="e.g., 75°F - 85°F" />
+        <CardContent className="space-y-8">
+          {/* Section 1: Project & Date Info */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-secondary" /> Project & Date Information</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="projectName">Project Name/Number</Label>
+                <Input id="projectName" name="projectName" value={formData.projectName} onChange={handleInputChange} required />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="date">Date</Label>
+                <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} required />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="dayOfWeek">Day of Week</Label>
+                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} onChange={handleInputChange} readOnly className="bg-muted/50" />
+              </div>
             </div>
           </div>
+          <Separator />
 
-          <div className="space-y-2">
-            <Label htmlFor="workPerformed">Work Performed Today</Label>
-            <Textarea id="workPerformed" name="workPerformed" value={formData.workPerformed} onChange={handleInputChange} rows={4} required />
+          {/* Section 2: Weather & Work Hours */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CloudSun className="h-5 w-5 text-secondary" /> Weather & Work Schedule</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="weather">Weather Conditions</Label>
+                <Input id="weather" name="weather" value={formData.weather} onChange={handleInputChange} placeholder="e.g., Sunny, Cloudy" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tempHigh">Temp. High (°F)</Label>
+                <Input id="tempHigh" name="tempHigh" type="text" value={formData.tempHigh} onChange={handleInputChange} placeholder="e.g., 85" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tempLow">Temp. Low (°F)</Label>
+                <Input id="tempLow" name="tempLow" type="text" value={formData.tempLow} onChange={handleInputChange} placeholder="e.g., 65" />
+              </div>
+               <div className="space-y-1">
+                <Label htmlFor="workDayNumber">Work Day No.</Label>
+                <Input id="workDayNumber" name="workDayNumber" type="text" value={formData.workDayNumber} onChange={handleInputChange} placeholder="e.g., 15" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+              <div className="space-y-1">
+                <Label htmlFor="timeWorkStarted">Time Work Started</Label>
+                <Input id="timeWorkStarted" name="timeWorkStarted" type="time" value={formData.timeWorkStarted} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="timeWorkEnded">Time Work Ended</Label>
+                <Input id="timeWorkEnded" name="timeWorkEnded" type="time" value={formData.timeWorkEnded} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="totalHoursWorked">Total Hours Worked</Label>
+                <Input id="totalHoursWorked" name="totalHoursWorked" type="text" value={formData.totalHoursWorked} onChange={handleInputChange} placeholder="e.g., 8.5" />
+              </div>
+            </div>
           </div>
+          <Separator />
+
+          {/* Section 3: Contractor & Personnel */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-secondary" /> Contractor & Personnel</h3>
+            <div className="space-y-1 mb-4">
+                <Label htmlFor="contractor">Contractor</Label>
+                <Input id="contractor" name="contractor" value={formData.contractor} onChange={handleInputChange} required />
+            </div>
+            <Label className="block mb-2 font-medium">Contractor Forces (No. of personnel)</Label>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="contractorSupt">Supt.</Label>
+                <Input id="contractorSupt" name="contractorSupt" type="number" value={formData.contractorSupt} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="contractorForeman">Foreman</Label>
+                <Input id="contractorForeman" name="contractorForeman" type="number" value={formData.contractorForeman} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="contractorOperators">Operators</Label>
+                <Input id="contractorOperators" name="contractorOperators" type="number" value={formData.contractorOperators} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="contractorSkilledLaborers">Skilled</Label>
+                <Input id="contractorSkilledLaborers" name="contractorSkilledLaborers" type="number" value={formData.contractorSkilledLaborers} onChange={handleInputChange} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="contractorUnskilledLaborers">Unskilled</Label>
+                <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+              <div className="space-y-1 md:col-span-1">
+                <Label htmlFor="engineeringPersonnel">Engineering Personnel</Label>
+                <Textarea id="engineeringPersonnel" name="engineeringPersonnel" value={formData.engineeringPersonnel} onChange={handleInputChange} rows={2} placeholder="Names or count"/>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="eiHours">E&I Hours</Label>
+                <Input id="eiHours" name="eiHours" type="text" value={formData.eiHours} onChange={handleInputChange} placeholder="e.g., 8" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="eiVehicleHours">E&I Vehicle Hours</Label>
+                <Input id="eiVehicleHours" name="eiVehicleHours" type="text" value={formData.eiVehicleHours} onChange={handleInputChange} placeholder="e.g., 4" />
+              </div>
+            </div>
+          </div>
+          <Separator />
+
+          {/* Section 4: Operations & Materials */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Shovel className="h-5 w-5 text-secondary" /> Operations & Materials</h3>
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <Label htmlFor="workPerformed">Details of Daily Operations</Label>
+                <Textarea id="workPerformed" name="workPerformed" value={formData.workPerformed} onChange={handleInputChange} rows={5} required />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="equipment">Equipment on Site</Label>
+                <Textarea id="equipment" name="equipment" value={formData.equipment} onChange={handleInputChange} rows={3} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="materialsReceived">Materials Received (Type & Quantity)</Label>
+                <Textarea id="materialsReceived" name="materialsReceived" value={formData.materialsReceived} onChange={handleInputChange} rows={3} />
+              </div>
+            </div>
+          </div>
+          <Separator />
+
+          {/* Section 5: Totals & Quantities */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><BarChart3 className="h-5 w-5 text-secondary" /> Daily Totals & Quantities</h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="totalTonnage">Tonnage</Label>
+                <Input id="totalTonnage" name="totalTonnage" type="text" value={formData.totalTonnage} onChange={handleInputChange} placeholder="e.g., 550.25 tons"/>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="totalSquareYardage">Square Yardage</Label>
+                <Input id="totalSquareYardage" name="totalSquareYardage" type="text" value={formData.totalSquareYardage} onChange={handleInputChange} placeholder="e.g., 3200 SY" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="avgRate">Avg. Rate</Label>
+                <Input id="avgRate" name="avgRate" type="text" value={formData.avgRate} onChange={handleInputChange} placeholder="e.g., 220 lbs/SY"/>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tackGallons">Tack Gallons</Label>
+                <Input id="tackGallons" name="tackGallons" type="text" value={formData.tackGallons} onChange={handleInputChange} placeholder="e.g., 150 gal"/>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tempStripeBroken">Temp. Stripe (Broken)</Label>
+                <Input id="tempStripeBroken" name="tempStripeBroken" type="text" value={formData.tempStripeBroken} onChange={handleInputChange} placeholder="e.g., 1.5 miles" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tempStripeSolid">Temp. Stripe (Solid)</Label>
+                <Input id="tempStripeSolid" name="tempStripeSolid" type="text" value={formData.tempStripeSolid} onChange={handleInputChange} placeholder="e.g., 0.5 miles" />
+              </div>
+            </div>
+          </div>
+          <Separator />
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <Label htmlFor="equipment">Equipment on Site</Label>
-              <Textarea id="equipment" name="equipment" value={formData.equipment} onChange={handleInputChange} rows={3} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="manpower">Manpower (Number & Classification)</Label>
-              <Textarea id="manpower" name="manpower" value={formData.manpower} onChange={handleInputChange} rows={3} />
+          {/* Section 6: Issues & Inspector */}
+          <div>
+            <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-secondary" /> Issues & Inspector</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                 <div className="space-y-1">
+                    <Label htmlFor="delays">Delays or Problems Encountered</Label>
+                    <Textarea id="delays" name="delays" value={formData.delays} onChange={handleInputChange} rows={3} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="inspectorName">Inspector Name</Label>
+                    <Input id="inspectorName" name="inspectorName" value={formData.inspectorName} onChange={handleInputChange} required />
+                  </div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="materialsReceived">Materials Received</Label>
-            <Textarea id="materialsReceived" name="materialsReceived" value={formData.materialsReceived} onChange={handleInputChange} rows={3} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="delays">Delays or Problems Encountered</Label>
-            <Textarea id="delays" name="delays" value={formData.delays} onChange={handleInputChange} rows={3} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="inspectorName">Inspector Name</Label>
-            <Input id="inspectorName" name="inspectorName" value={formData.inspectorName} onChange={handleInputChange} required />
-          </div>
         </CardContent>
         <CardFooter>
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full md:w-auto md:ml-auto">
             <Save className="mr-2 h-4 w-4" />
             Submit Form BC-101
           </Button>
