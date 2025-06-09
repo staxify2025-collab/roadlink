@@ -8,14 +8,14 @@ body {
 
 @layer base {
   :root {
-    --background: 220 20% 96%; /* Lighter cool gray */
-    --foreground: 220 15% 25%; /* Darker cool gray */
+    --background: 220 35% 96%; /* Lighter cool blue-gray */
+    --foreground: 220 25% 25%; /* Darker cool blue-gray */
 
     --card: 0 0% 100%; /* White */
-    --card-foreground: 220 15% 25%;
+    --card-foreground: 220 25% 25%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 15% 25%;
+    --popover-foreground: 220 25% 25%;
 
     --primary: 136 59% 42%; /* Kelly Green */
     --primary-foreground: 136 59% 95%; /* Light color for text on Kelly Green */
@@ -23,8 +23,8 @@ body {
     --secondary: 215 50% 40%; /* Navy Blue */
     --secondary-foreground: 215 50% 95%; /* Light color for text on Navy Blue */
 
-    --muted: 220 15% 90%;
-    --muted-foreground: 220 10% 45%;
+    --muted: 220 30% 90%; /* Muted cool blue-gray */
+    --muted-foreground: 220 20% 45%;
 
     --accent: 136 45% 55%; /* Lighter/Muted Kelly Green */
     --accent-foreground: 136 45% 10%;
@@ -32,8 +32,8 @@ body {
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 220 15% 88%;
-    --input: 220 15% 91%;
+    --border: 220 30% 88%; /* Border cool blue-gray */
+    --input: 220 30% 91%; /* Input cool blue-gray */
     --ring: 136 59% 52%; /* Brighter Kelly Green for focus rings */
 
     --radius: 0.5rem;
@@ -44,26 +44,26 @@ body {
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
 
-    /* Sidebar variables (can be adjusted if a sidebar is added later) */
-    --sidebar-background: 220 15% 92%;
-    --sidebar-foreground: 220 15% 25%;
+    /* Sidebar variables */
+    --sidebar-background: 220 30% 92%;
+    --sidebar-foreground: 220 25% 25%;
     --sidebar-primary: 136 59% 42%;
     --sidebar-primary-foreground: 136 59% 95%;
     --sidebar-accent: 136 45% 55%;
     --sidebar-accent-foreground: 136 45% 10%;
-    --sidebar-border: 220 15% 85%;
+    --sidebar-border: 220 25% 85%;
     --sidebar-ring: 136 59% 52%;
   }
 
   .dark {
-    --background: 220 15% 10%; /* Dark cool gray */
-    --foreground: 220 15% 90%; /* Light cool gray */
+    --background: 220 25% 10%; /* Dark cool blue-gray */
+    --foreground: 220 25% 90%; /* Light cool blue-gray */
 
-    --card: 220 15% 12%;
-    --card-foreground: 220 15% 90%;
+    --card: 220 25% 12%; /* Dark card cool blue-gray */
+    --card-foreground: 220 25% 90%;
 
-    --popover: 220 15% 12%;
-    --popover-foreground: 220 15% 90%;
+    --popover: 220 25% 12%; /* Dark popover cool blue-gray */
+    --popover-foreground: 220 25% 90%;
 
     --primary: 136 59% 50%; /* Kelly Green (adjusted for dark mode) */
     --primary-foreground: 136 59% 10%;
@@ -71,8 +71,8 @@ body {
     --secondary: 215 50% 50%; /* Navy Blue (adjusted for dark mode) */
     --secondary-foreground: 215 50% 95%;
 
-    --muted: 220 15% 20%;
-    --muted-foreground: 220 10% 65%;
+    --muted: 220 25% 20%; /* Dark muted cool blue-gray */
+    --muted-foreground: 220 20% 65%;
 
     --accent: 136 45% 45%; /* Muted Kelly Green (adjusted for dark mode) */
     --accent-foreground: 136 45% 90%;
@@ -80,18 +80,18 @@ body {
     --destructive: 0 60% 45%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 220 15% 25%;
-    --input: 220 15% 22%;
+    --border: 220 25% 25%; /* Dark border cool blue-gray */
+    --input: 220 25% 22%; /* Dark input cool blue-gray */
     --ring: 136 59% 60%; /* Brighter Kelly Green for focus rings */
     
     /* Sidebar variables for dark mode */
-    --sidebar-background: 220 15% 12%;
-    --sidebar-foreground: 220 15% 90%;
+    --sidebar-background: 220 25% 12%;
+    --sidebar-foreground: 220 25% 90%;
     --sidebar-primary: 136 59% 50%;
     --sidebar-primary-foreground: 136 59% 10%;
     --sidebar-accent: 136 45% 45%;
     --sidebar-accent-foreground: 136 45% 90%;
-    --sidebar-border: 220 15% 25%;
+    --sidebar-border: 220 25% 25%;
     --sidebar-ring: 136 59% 60%;
   }
 }
