@@ -1,3 +1,67 @@
-export default function Home() {
-  return <></>;
+import Link from 'next/link';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { BookOpenText, Calculator, FlaskConical, Camera, FileText, ClipboardEdit } from 'lucide-react';
+import AppLayout from '@/components/layout/AppLayout';
+
+const features = [
+  {
+    title: 'Field Book',
+    description: 'Mobile-friendly fillable field notes.',
+    href: '/field-book',
+    icon: <BookOpenText className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Tonnage Calculator',
+    description: 'Calculate asphalt tonnage needed.',
+    href: '/tonnage-calculator',
+    icon: <Calculator className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Asphalt Volume Correction',
+    description: 'Correct liquid asphalt volume to 60°F.',
+    href: '/asphalt-volume-correction',
+    icon: <FlaskConical className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Photos & Notes',
+    description: 'Upload defect photos and add notes.',
+    href: '/photos-notes',
+    icon: <Camera className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'ALDOT BC-101 Form',
+    description: 'Fillable ALDOT Construction Form BC-101.',
+    href: '/aldot-bc-101',
+    icon: <ClipboardEdit className="h-8 w-8 text-primary" />,
+  },
+];
+
+export default function HomePage() {
+  return (
+    <AppLayout>
+      <div className="text-center mb-12">
+        <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl font-headline">
+          Welcome to RoadLink 2400
+        </h2>
+        <p className="mt-4 text-lg leading-8 text-muted-foreground">
+          Your comprehensive toolkit for road paving project inspection and management.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((feature) => (
+          <Link href={feature.href} key={feature.title} className="group">
+            <Card className="h-full hover:shadow-lg transition-shadow duration-300 ease-in-out hover:border-primary">
+              <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                {feature.icon}
+                <CardTitle className="text-xl font-semibold group-hover:text-primary transition-colors">{feature.title}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CardDescription className="text-base">{feature.description}</CardDescription>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </AppLayout>
+  );
 }
