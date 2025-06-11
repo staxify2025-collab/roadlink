@@ -35,7 +35,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm shadow-xl">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl flex items-center justify-center gap-2">
-             <LogIn className="h-6 w-6 text-primary" /> Login
+             <LogIn className="h-6 w-6 text-primary" /> RoadLink 2400
           </CardTitle>
           <CardDescription>Enter your credentials to access the application.</CardDescription>
         </CardHeader>
