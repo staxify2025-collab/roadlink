@@ -70,8 +70,8 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
   const tonsValue = parseFloat(row.tons);
 
   let lengthNum = NaN;
-  if (!isNaN(sta1Feet) && !isNaN(sta2Feet) && sta2Feet >= sta1Feet) {
-    lengthNum = sta2Feet - sta1Feet;
+  if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
+    lengthNum = Math.abs(sta2Feet - sta1Feet); // Use absolute difference
     calculatedRow.length = lengthNum.toFixed(2);
   } else {
     calculatedRow.length = '';
