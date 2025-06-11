@@ -6,7 +6,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from '@/contexts/AuthContext';
-import { LogIn, RoadwayIcon } from 'lucide-react';
+import { LogIn } from 'lucide-react';
+import { RoadwayIcon } from '@/components/icons/RoadwayIcon';
 import Link from 'next/link';
 
 export default function LoginPage() {
