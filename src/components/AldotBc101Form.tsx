@@ -7,42 +7,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Save, CalendarDays, CloudSun, Thermometer, Clock, Users, HardHat, Truck, Shovel, BarChart3, Ruler, DraftingCompass, AlertTriangle, UserCircle } from 'lucide-react';
-
-interface AldotFormData {
-  projectName: string;
-  date: string;
-  dayOfWeek: string;
-  weather: string;
-  tempHigh: string;
-  tempLow: string;
-  workDayNumber: string;
-  timeWorkStarted: string;
-  timeWorkEnded: string;
-  totalHoursWorked: string;
-  contractor: string;
-  contractorSupt: string;
-  contractorForeman: string;
-  contractorOperators: string;
-  contractorSkilledLaborers: string;
-  contractorUnskilledLaborers: string;
-  engineeringPersonnel: string;
-  eiHours: string;
-  eiVehicleHours: string;
-  workPerformed: string;
-  equipment: string;
-  materialsReceived: string;
-  totalTonnage: string;
-  totalSquareYardage: string;
-  avgRate: string;
-  tackGallons: string;
-  tempStripeBroken: string;
-  tempStripeSolid: string;
-  delays: string;
-  inspectorName: string;
-}
+import { ClipboardEdit, Save, CalendarDays, CloudSun, Thermometer, Clock, Users, HardHat, Truck, Shovel, BarChart3, Ruler, DraftingCompass, AlertTriangle, UserCircle, Loader2 } from 'lucide-react';
+import { useToast } from "@/hooks/use-toast";
+import { saveAldotForm } from '@/services/firestoreService';
+import type { AldotFormData } from '@/types/forms';
 
 const AldotBc101Form = () => {
+  const { toast } = useToast();
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState<AldotFormData>({
     projectName: '',
     date: new Date().toISOString().split('T')[0],
@@ -78,7 +50,7 @@ const AldotBc101Form = () => {
 
   useEffect(() => {
     if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00'); // Ensure correct date parsing for day of week
+      const dateObj = new Date(formData.date + 'T00:00:00');
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
     } else {
@@ -91,10 +63,27 @@ const AldotBc101Form = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    console.log('ALDOT BC-101 Form Data:', formData);
-    alert('Form BC-101 submitted (logged to console).');
+    setIsSaving(true);
+    try {
+      const docId = await saveAldotForm(formData);
+      toast({
+        title: "Form BC-101 Saved",
+        description: `Successfully saved form with ID: ${docId}.`,
+      });
+      // Optionally reset form or navigate away
+      // For now, just log and show toast
+    } catch (error) {
+      console.error("Failed to save ALDOT form:", error);
+      toast({
+        variant: "destructive",
+        title: "Save Failed",
+        description: error instanceof Error ? error.message : "Could not save the ALDOT form.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -114,15 +103,15 @@ const AldotBc101Form = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="projectName">Project Name/Number</Label>
-                <Input id="projectName" name="projectName" value={formData.projectName} onChange={handleInputChange} required />
+                <Input id="projectName" name="projectName" value={formData.projectName} onChange={handleInputChange} required disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="date">Date</Label>
-                <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} required />
+                <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} required disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="dayOfWeek">Day of Week</Label>
-                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} onChange={handleInputChange} readOnly className="bg-muted/50" />
+                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} readOnly className="bg-muted/50" disabled={isSaving} />
               </div>
             </div>
           </div>
@@ -134,33 +123,33 @@ const AldotBc101Form = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="weather">Weather Conditions</Label>
-                <Input id="weather" name="weather" value={formData.weather} onChange={handleInputChange} placeholder="e.g., Sunny, Cloudy" />
+                <Input id="weather" name="weather" value={formData.weather} onChange={handleInputChange} placeholder="e.g., Sunny, Cloudy" disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempHigh">Temp. High (°F)</Label>
-                <Input id="tempHigh" name="tempHigh" type="text" value={formData.tempHigh} onChange={handleInputChange} placeholder="e.g., 85" />
+                <Input id="tempHigh" name="tempHigh" type="text" value={formData.tempHigh} onChange={handleInputChange} placeholder="e.g., 85" disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempLow">Temp. Low (°F)</Label>
-                <Input id="tempLow" name="tempLow" type="text" value={formData.tempLow} onChange={handleInputChange} placeholder="e.g., 65" />
+                <Input id="tempLow" name="tempLow" type="text" value={formData.tempLow} onChange={handleInputChange} placeholder="e.g., 65" disabled={isSaving} />
               </div>
                <div className="space-y-1">
                 <Label htmlFor="workDayNumber">Work Day No.</Label>
-                <Input id="workDayNumber" name="workDayNumber" type="text" value={formData.workDayNumber} onChange={handleInputChange} placeholder="e.g., 15" />
+                <Input id="workDayNumber" name="workDayNumber" type="text" value={formData.workDayNumber} onChange={handleInputChange} placeholder="e.g., 15" disabled={isSaving} />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
               <div className="space-y-1">
                 <Label htmlFor="timeWorkStarted">Time Work Started</Label>
-                <Input id="timeWorkStarted" name="timeWorkStarted" type="time" value={formData.timeWorkStarted} onChange={handleInputChange} />
+                <Input id="timeWorkStarted" name="timeWorkStarted" type="time" value={formData.timeWorkStarted} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="timeWorkEnded">Time Work Ended</Label>
-                <Input id="timeWorkEnded" name="timeWorkEnded" type="time" value={formData.timeWorkEnded} onChange={handleInputChange} />
+                <Input id="timeWorkEnded" name="timeWorkEnded" type="time" value={formData.timeWorkEnded} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="totalHoursWorked">Total Hours Worked</Label>
-                <Input id="totalHoursWorked" name="totalHoursWorked" type="text" value={formData.totalHoursWorked} onChange={handleInputChange} placeholder="e.g., 8.5" />
+                <Input id="totalHoursWorked" name="totalHoursWorked" type="text" value={formData.totalHoursWorked} onChange={handleInputChange} placeholder="e.g., 8.5" disabled={isSaving} />
               </div>
             </div>
           </div>
@@ -171,43 +160,43 @@ const AldotBc101Form = () => {
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-secondary" /> Contractor & Personnel</h3>
             <div className="space-y-1 mb-4">
                 <Label htmlFor="contractor">Contractor</Label>
-                <Input id="contractor" name="contractor" value={formData.contractor} onChange={handleInputChange} required />
+                <Input id="contractor" name="contractor" value={formData.contractor} onChange={handleInputChange} required disabled={isSaving} />
             </div>
             <Label className="block mb-2 font-medium">Contractor Forces (No. of personnel)</Label>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="contractorSupt">Supt.</Label>
-                <Input id="contractorSupt" name="contractorSupt" type="number" value={formData.contractorSupt} onChange={handleInputChange} />
+                <Input id="contractorSupt" name="contractorSupt" type="number" value={formData.contractorSupt} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorForeman">Foreman</Label>
-                <Input id="contractorForeman" name="contractorForeman" type="number" value={formData.contractorForeman} onChange={handleInputChange} />
+                <Input id="contractorForeman" name="contractorForeman" type="number" value={formData.contractorForeman} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorOperators">Operators</Label>
-                <Input id="contractorOperators" name="contractorOperators" type="number" value={formData.contractorOperators} onChange={handleInputChange} />
+                <Input id="contractorOperators" name="contractorOperators" type="number" value={formData.contractorOperators} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorSkilledLaborers">Skilled</Label>
-                <Input id="contractorSkilledLaborers" name="contractorSkilledLaborers" type="number" value={formData.contractorSkilledLaborers} onChange={handleInputChange} />
+                <Input id="contractorSkilledLaborers" name="contractorSkilledLaborers" type="number" value={formData.contractorSkilledLaborers} onChange={handleInputChange} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorUnskilledLaborers">Unskilled</Label>
-                <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} />
+                <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} disabled={isSaving} />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
               <div className="space-y-1 md:col-span-1">
                 <Label htmlFor="engineeringPersonnel">Engineering Personnel</Label>
-                <Textarea id="engineeringPersonnel" name="engineeringPersonnel" value={formData.engineeringPersonnel} onChange={handleInputChange} rows={2} placeholder="Names or count"/>
+                <Textarea id="engineeringPersonnel" name="engineeringPersonnel" value={formData.engineeringPersonnel} onChange={handleInputChange} rows={2} placeholder="Names or count" disabled={isSaving}/>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="eiHours">E&I Hours</Label>
-                <Input id="eiHours" name="eiHours" type="text" value={formData.eiHours} onChange={handleInputChange} placeholder="e.g., 8" />
+                <Input id="eiHours" name="eiHours" type="text" value={formData.eiHours} onChange={handleInputChange} placeholder="e.g., 8" disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="eiVehicleHours">E&I Vehicle Hours</Label>
-                <Input id="eiVehicleHours" name="eiVehicleHours" type="text" value={formData.eiVehicleHours} onChange={handleInputChange} placeholder="e.g., 4" />
+                <Input id="eiVehicleHours" name="eiVehicleHours" type="text" value={formData.eiVehicleHours} onChange={handleInputChange} placeholder="e.g., 4" disabled={isSaving} />
               </div>
             </div>
           </div>
@@ -219,15 +208,15 @@ const AldotBc101Form = () => {
             <div className="space-y-4">
               <div className="space-y-1">
                 <Label htmlFor="workPerformed">Details of Daily Operations</Label>
-                <Textarea id="workPerformed" name="workPerformed" value={formData.workPerformed} onChange={handleInputChange} rows={5} required />
+                <Textarea id="workPerformed" name="workPerformed" value={formData.workPerformed} onChange={handleInputChange} rows={5} required disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="equipment">Equipment on Site</Label>
-                <Textarea id="equipment" name="equipment" value={formData.equipment} onChange={handleInputChange} rows={3} />
+                <Textarea id="equipment" name="equipment" value={formData.equipment} onChange={handleInputChange} rows={3} disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="materialsReceived">Materials Received (Type & Quantity)</Label>
-                <Textarea id="materialsReceived" name="materialsReceived" value={formData.materialsReceived} onChange={handleInputChange} rows={3} />
+                <Textarea id="materialsReceived" name="materialsReceived" value={formData.materialsReceived} onChange={handleInputChange} rows={3} disabled={isSaving} />
               </div>
             </div>
           </div>
@@ -239,27 +228,27 @@ const AldotBc101Form = () => {
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="totalTonnage">Tonnage</Label>
-                <Input id="totalTonnage" name="totalTonnage" type="text" value={formData.totalTonnage} onChange={handleInputChange} placeholder="e.g., 550.25 tons"/>
+                <Input id="totalTonnage" name="totalTonnage" type="text" value={formData.totalTonnage} onChange={handleInputChange} placeholder="e.g., 550.25 tons" disabled={isSaving}/>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="totalSquareYardage">Square Yardage</Label>
-                <Input id="totalSquareYardage" name="totalSquareYardage" type="text" value={formData.totalSquareYardage} onChange={handleInputChange} placeholder="e.g., 3200 SY" />
+                <Input id="totalSquareYardage" name="totalSquareYardage" type="text" value={formData.totalSquareYardage} onChange={handleInputChange} placeholder="e.g., 3200 SY" disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="avgRate">Avg. Rate</Label>
-                <Input id="avgRate" name="avgRate" type="text" value={formData.avgRate} onChange={handleInputChange} placeholder="e.g., 220 lbs/SY"/>
+                <Input id="avgRate" name="avgRate" type="text" value={formData.avgRate} onChange={handleInputChange} placeholder="e.g., 220 lbs/SY" disabled={isSaving}/>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tackGallons">Tack Gallons</Label>
-                <Input id="tackGallons" name="tackGallons" type="text" value={formData.tackGallons} onChange={handleInputChange} placeholder="e.g., 150 gal"/>
+                <Input id="tackGallons" name="tackGallons" type="text" value={formData.tackGallons} onChange={handleInputChange} placeholder="e.g., 150 gal" disabled={isSaving}/>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempStripeBroken">Temp. Stripe (Broken)</Label>
-                <Input id="tempStripeBroken" name="tempStripeBroken" type="text" value={formData.tempStripeBroken} onChange={handleInputChange} placeholder="e.g., 1.5 miles" />
+                <Input id="tempStripeBroken" name="tempStripeBroken" type="text" value={formData.tempStripeBroken} onChange={handleInputChange} placeholder="e.g., 1.5 miles" disabled={isSaving} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempStripeSolid">Temp. Stripe (Solid)</Label>
-                <Input id="tempStripeSolid" name="tempStripeSolid" type="text" value={formData.tempStripeSolid} onChange={handleInputChange} placeholder="e.g., 0.5 miles" />
+                <Input id="tempStripeSolid" name="tempStripeSolid" type="text" value={formData.tempStripeSolid} onChange={handleInputChange} placeholder="e.g., 0.5 miles" disabled={isSaving} />
               </div>
             </div>
           </div>
@@ -271,20 +260,20 @@ const AldotBc101Form = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <div className="space-y-1">
                     <Label htmlFor="delays">Delays or Problems Encountered</Label>
-                    <Textarea id="delays" name="delays" value={formData.delays} onChange={handleInputChange} rows={3} />
+                    <Textarea id="delays" name="delays" value={formData.delays} onChange={handleInputChange} rows={3} disabled={isSaving} />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="inspectorName">Inspector Name</Label>
-                    <Input id="inspectorName" name="inspectorName" value={formData.inspectorName} onChange={handleInputChange} required />
+                    <Input id="inspectorName" name="inspectorName" value={formData.inspectorName} onChange={handleInputChange} required disabled={isSaving} />
                   </div>
             </div>
           </div>
 
         </CardContent>
         <CardFooter>
-          <Button type="submit" className="w-full md:w-auto md:ml-auto">
-            <Save className="mr-2 h-4 w-4" />
-            Submit Form BC-101
+          <Button type="submit" className="w-full md:w-auto md:ml-auto" disabled={isSaving}>
+            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            {isSaving ? 'Saving...' : 'Save & Submit Form BC-101'}
           </Button>
         </CardFooter>
       </form>

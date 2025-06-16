@@ -1,49 +1,78 @@
 
 "use client";
+import { useEffect, useState } from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye } from 'lucide-react';
-
-interface MockFieldBookEntry {
-  id: string;
-  date: string;
-  stationRange: string;
-  totalTons: string;
-  remarks: string;
-}
-
-interface MockAldotFormEntry {
-  id: string;
-  projectName: string;
-  date: string;
-  workDayNumber: string;
-  contractor: string;
-  inspectorName: string;
-}
-
-const mockFieldBookEntries: MockFieldBookEntry[] = [
-  { id: 'fb1', date: '2024-07-28', stationRange: '10+00 - 15+50', totalTons: '150.25', remarks: 'Paving Lane 1 NB' },
-  { id: 'fb2', date: '2024-07-28', stationRange: '15+50 - 20+00', totalTons: '120.75', remarks: 'Paving Lane 1 NB, shoulder' },
-  { id: 'fb3', date: '2024-07-29', stationRange: '20+00 - 28+00', totalTons: '210.50', remarks: 'Paving Lane 2 NB, good progress' },
-  { id: 'fb4', date: '2024-07-29', stationRange: '5+00 - 10+00 Rev', totalTons: '135.00', remarks: 'Mill and Inlay Section A' },
-  { id: 'fb5', date: '2024-07-30', stationRange: '28+00 - 35+00', totalTons: '180.00', remarks: 'Final lift Lane 2 NB' },
-];
-
-const mockAldotForms: MockAldotFormEntry[] = [
-  { id: 'bc1', projectName: 'US-72 Resurfacing', date: '2024-07-28', workDayNumber: '15', contractor: 'APAC Southeast', inspectorName: 'John Doe' },
-  { id: 'bc2', projectName: 'US-72 Resurfacing', date: '2024-07-29', workDayNumber: '16', contractor: 'APAC Southeast', inspectorName: 'John Doe' },
-  { id: 'bc3', projectName: 'I-565 Widening', date: '2024-07-29', workDayNumber: '32', contractor: 'Wiregrass Construction', inspectorName: 'Jane Smith' },
-  { id: 'bc4', projectName: 'US-72 Resurfacing', date: '2024-07-30', workDayNumber: '17', contractor: 'APAC Southeast', inspectorName: 'John Doe' },
-  { id: 'bc5', projectName: 'SR-53 Bridge Repair', date: '2024-07-30', workDayNumber: '5', contractor: 'Miller & Co.', inspectorName: 'Robert Brown' },
-];
+import { Eye, Loader2, AlertTriangle } from 'lucide-react';
+import { getRecentAldotForms, getRecentFieldBookEntries } from '@/services/firestoreService';
+import type { DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
+import { format } from 'date-fns';
 
 export default function DashboardPage() {
+  const [fieldBookEntries, setFieldBookEntries] = useState<DashboardFieldBookEntry[]>([]);
+  const [aldotForms, setAldotForms] = useState<DashboardAldotFormEntry[]>([]);
+  const [loadingFieldBook, setLoadingFieldBook] = useState(true);
+  const [loadingAldotForms, setLoadingAldotForms] = useState(true);
+  const [errorFieldBook, setErrorFieldBook] = useState<string | null>(null);
+  const [errorAldotForms, setErrorAldotForms] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function fetchFieldBookData() {
+      try {
+        setLoadingFieldBook(true);
+        setErrorFieldBook(null);
+        const entries = await getRecentFieldBookEntries(10);
+        setFieldBookEntries(entries);
+      } catch (err) {
+        console.error(err);
+        setErrorFieldBook(err instanceof Error ? err.message : "Failed to load field book entries.");
+      } finally {
+        setLoadingFieldBook(false);
+      }
+    }
+
+    async function fetchAldotFormsData() {
+      try {
+        setLoadingAldotForms(true);
+        setErrorAldotForms(null);
+        const forms = await getRecentAldotForms(10);
+        setAldotForms(forms);
+      } catch (err) {
+        console.error(err);
+        setErrorAldotForms(err instanceof Error ? err.message : "Failed to load ALDOT forms.");
+      } finally {
+        setLoadingAldotForms(false);
+      }
+    }
+
+    fetchFieldBookData();
+    fetchAldotFormsData();
+  }, []);
+
   const handleViewEntry = (id: string, type: string) => {
-    // In a real app, this would navigate to a detailed view or open a modal
-    alert(`Viewing ${type} entry ID: ${id}. (Functionality not yet implemented)`);
+    alert(`Viewing ${type} entry ID: ${id}. (Detailed view not yet implemented)`);
   };
+
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return 'N/A';
+    try {
+        // If it's an ISO string from serverTimestamp (which becomes a Date object then toISOString)
+        const date = new Date(dateString);
+        return format(date, 'MM/dd/yyyy HH:mm');
+    } catch (e) {
+        // If it's already in a simple date format like "YYYY-MM-DD" from form input
+        try {
+            const parts = dateString.split('-');
+            if (parts.length === 3) {
+                 return format(new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2])), 'MM/dd/yyyy');
+            }
+        } catch (e2) {/* fall through */}
+    }
+    return dateString; // fallback
+  };
+
 
   return (
     <AppLayout>
@@ -51,74 +80,84 @@ export default function DashboardPage() {
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-xl font-semibold">Recent Field Book Entries</CardTitle>
-            <CardDescription>A list of recently recorded field book data. (Mock Data)</CardDescription>
+            <CardDescription>A list of recently saved field book data snapshots from Firestore.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Station Range</TableHead>
-                  <TableHead>Total Tons</TableHead>
-                  <TableHead>Remarks</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {mockFieldBookEntries.map((entry) => (
-                  <TableRow key={entry.id}>
-                    <TableCell>{entry.date}</TableCell>
-                    <TableCell>{entry.stationRange}</TableCell>
-                    <TableCell>{entry.totalTons}</TableCell>
-                    <TableCell className="truncate max-w-xs">{entry.remarks}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry.id, 'Field Book')}>
-                        <Eye className="mr-2 h-4 w-4" /> View
-                      </Button>
-                    </TableCell>
+            {loadingFieldBook && <div className="flex justify-center items-center py-4"><Loader2 className="mr-2 h-6 w-6 animate-spin" /> Loading entries...</div>}
+            {errorFieldBook && <div className="text-destructive flex items-center gap-2 py-4"><AlertTriangle className="h-5 w-5"/> {errorFieldBook}</div>}
+            {!loadingFieldBook && !errorFieldBook && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Saved At</TableHead>
+                    <TableHead>Entry Date</TableHead>
+                    <TableHead># Rows</TableHead>
+                    <TableHead>Entry Remarks</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-             {mockFieldBookEntries.length === 0 && <p className="text-center text-muted-foreground py-4">No field book entries found.</p>}
+                </TableHeader>
+                <TableBody>
+                  {fieldBookEntries.map((entry) => (
+                    <TableRow key={entry.id}>
+                      <TableCell>{formatDate(entry.createdAt)}</TableCell>
+                      <TableCell>{formatDate(entry.entryDate)}</TableCell>
+                      <TableCell>{entry.numberOfRows}</TableCell>
+                      <TableCell className="truncate max-w-xs">{entry.entryRemarks}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry.id, 'Field Book')}>
+                          <Eye className="mr-2 h-4 w-4" /> View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {!loadingFieldBook && !errorFieldBook && fieldBookEntries.length === 0 && <p className="text-center text-muted-foreground py-4">No field book entries found in Firestore.</p>}
           </CardContent>
         </Card>
 
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-xl font-semibold">Recent ALDOT BC-101 Forms</CardTitle>
-            <CardDescription>A list of recently submitted ALDOT BC-101 daily reports. (Mock Data)</CardDescription>
+            <CardDescription>A list of recently submitted ALDOT BC-101 daily reports from Firestore.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Project Name</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Work Day #</TableHead>
-                  <TableHead>Contractor</TableHead>
-                  <TableHead>Inspector</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {mockAldotForms.map((form) => (
-                  <TableRow key={form.id}>
-                    <TableCell>{form.projectName}</TableCell>
-                    <TableCell>{form.date}</TableCell>
-                    <TableCell>{form.workDayNumber}</TableCell>
-                    <TableCell>{form.contractor}</TableCell>
-                    <TableCell>{form.inspectorName}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => handleViewEntry(form.id, 'ALDOT Form')}>
-                        <Eye className="mr-2 h-4 w-4" /> View
-                      </Button>
-                    </TableCell>
+             {loadingAldotForms && <div className="flex justify-center items-center py-4"><Loader2 className="mr-2 h-6 w-6 animate-spin" /> Loading forms...</div>}
+            {errorAldotForms && <div className="text-destructive flex items-center gap-2 py-4"><AlertTriangle className="h-5 w-5"/> {errorAldotForms}</div>}
+            {!loadingAldotForms && !errorAldotForms && (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Project Name</TableHead>
+                    <TableHead>Form Date</TableHead>
+                    <TableHead>Work Day #</TableHead>
+                    <TableHead>Contractor</TableHead>
+                    <TableHead>Inspector</TableHead>
+                    <TableHead>Saved At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {mockAldotForms.length === 0 && <p className="text-center text-muted-foreground py-4">No ALDOT forms found.</p>}
+                </TableHeader>
+                <TableBody>
+                  {aldotForms.map((form) => (
+                    <TableRow key={form.id}>
+                      <TableCell>{form.projectName}</TableCell>
+                      <TableCell>{formatDate(form.date)}</TableCell>
+                      <TableCell>{form.workDayNumber}</TableCell>
+                      <TableCell>{form.contractor}</TableCell>
+                      <TableCell>{form.inspectorName}</TableCell>
+                      <TableCell>{formatDate(form.createdAt)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" onClick={() => handleViewEntry(form.id, 'ALDOT Form')}>
+                          <Eye className="mr-2 h-4 w-4" /> View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            {!loadingAldotForms && !errorAldotForms && aldotForms.length === 0 && <p className="text-center text-muted-foreground py-4">No ALDOT forms found in Firestore.</p>}
           </CardContent>
         </Card>
       </div>
