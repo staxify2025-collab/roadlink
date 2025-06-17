@@ -1,19 +1,19 @@
 
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, Camera, ClipboardEdit, LayoutDashboard } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, Camera, ClipboardEdit } from 'lucide-react'; // Removed LayoutDashboard
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
-  {
-    title: 'Project Dashboard',
-    description: 'View recent Field Book entries and ALDOT BC-101 forms.',
-    href: '/dashboard',
-    icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
-  },
+  // {
+  //   title: 'Project Dashboard',
+  //   description: 'View recent Field Book entries and ALDOT BC-101 forms.',
+  //   href: '/dashboard',
+  //   icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
+  // },
   {
     title: 'Field Book',
-    description: 'Mobile-friendly fillable field notes.',
+    description: 'Mobile-friendly fillable field notes. Export to CSV.',
     href: '/field-book',
     icon: <BookOpenText className="h-8 w-8 text-primary" />,
   },
@@ -37,7 +37,7 @@ const features = [
   },
   {
     title: 'ALDOT BC-101 Form',
-    description: 'Fillable ALDOT Construction Form BC-101.',
+    description: 'Fillable ALDOT Construction Form BC-101. Download as JSON.',
     href: '/aldot-bc-101',
     icon: <ClipboardEdit className="h-8 w-8 text-primary" />,
   },

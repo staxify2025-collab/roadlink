@@ -5,10 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2 } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react'; // Removed Save, Loader2
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
-import { saveFieldBookEntry } from '@/services/firestoreService';
+// Removed: import { saveFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow } from '@/types/forms';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
@@ -21,7 +21,7 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
     sy: '',
     ticket: '',
     tons: '',
-    totalTons: '', // This field seems like a running total, might need separate handling
+    totalTons: '', 
     lbs: '',
     rate: '',
     remarks: '',
@@ -36,7 +36,7 @@ const columns = [
   { key: 'sy', label: 'SY', input: false },
   { key: 'ticket', label: 'TICKET #', input: true },
   { key: 'tons', label: 'TONS', input: true },
-  { key: 'totalTons', label: 'TOTAL TONS', input: true },
+  { key: 'totalTons', label: 'TOTAL TONS', input: true }, // Kept as input as per original spec
   { key: 'lbs', label: 'LBS', input: false },
   { key: 'rate', label: 'RATE (lbs/SY)', input: false },
   { key: 'remarks', label: 'REMARKS', input: true },
@@ -93,8 +93,8 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
 
 const FieldBookTable: FC = () => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
-  const [isSaving, setIsSaving] = useState(false);
-  const { toast } = useToast();
+  // Removed: const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast(); // Keep for CSV export feedback
 
   const handleInputChange = (index: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
@@ -111,51 +111,34 @@ const FieldBookTable: FC = () => {
   
   const recalculateAllRows = () => {
     setRows(prevRows => prevRows.map(row => calculateRowFields(row)));
+     toast({
+        title: "Recalculated",
+        description: "All row calculations have been updated.",
+    });
   };
 
-  const handleSaveToCloud = async () => {
-    setIsSaving(true);
+  // Removed handleSaveToCloud function
+
+  const exportToCSV = () => {
     const nonEmptyRows = rows.filter(row => 
-        row.sta1.trim() !== '' || row.sta2.trim() !== '' || row.width.trim() !== '' || row.tons.trim() !== ''
+        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
     );
 
     if (nonEmptyRows.length === 0) {
         toast({
             variant: "destructive",
             title: "No Data",
-            description: "Cannot save an empty field book. Please enter some data.",
+            description: "Cannot export an empty field book. Please enter some data.",
         });
-        setIsSaving(false);
         return;
     }
 
-    try {
-        // For simplicity, we are saving all rows as one entry. 
-        // A remark could be added for this entry, e.g., from a new input field.
-        const docId = await saveFieldBookEntry(nonEmptyRows, "Daily Field Book Entry");
-        toast({
-            title: "Field Book Saved",
-            description: `Successfully saved field book entry with ID: ${docId}.`,
-        });
-    } catch (error) {
-        console.error("Failed to save field book:", error);
-        toast({
-            variant: "destructive",
-            title: "Save Failed",
-            description: error instanceof Error ? error.message : "Could not save the field book.",
-        });
-    } finally {
-        setIsSaving(false);
-    }
-  };
-
-  const exportToCSV = () => {
     const header = columns.map(c => c.label).join(',') + '\n';
-    const csvRows = rows.map(row => 
+    const csvRowsData = nonEmptyRows.map(row => 
       columns.map(col => `"${(row[col.key as keyof FieldBookRow] || '').toString().replace(/"/g, '""')}"`).join(',')
     ).join('\n');
     
-    const csvString = header + csvRows;
+    const csvString = header + csvRowsData;
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     if (link.download !== undefined) {
@@ -166,6 +149,11 @@ const FieldBookTable: FC = () => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast({
+        title: "CSV Exported",
+        description: "Field book data has been exported to CSV.",
+      });
     }
   };
 
@@ -175,21 +163,18 @@ const FieldBookTable: FC = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">Field Book</CardTitle>
-            <CardDescription>Enter field data. Calculations for Length, SY, LBS, and Rate are automatic.</CardDescription>
+            <CardDescription>Enter field data. Calculations for Length, SY, LBS, and Rate are automatic. Use Export CSV to save.</CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows" disabled={isSaving}>
+            <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows">
               <RefreshCw className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Recalculate</span>
             </Button>
-            <Button onClick={exportToCSV} variant="outline" size="sm" disabled={isSaving}>
+            <Button onClick={exportToCSV} variant="default" size="sm">
               <Download className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Export CSV</span>
             </Button>
-            <Button onClick={handleSaveToCloud} variant="default" size="sm" disabled={isSaving}>
-              {isSaving ? <Loader2 className="mr-0 sm:mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-0 sm:mr-2 h-4 w-4" />}
-              <span className="hidden sm:inline">{isSaving ? 'Saving...' : 'Save to Cloud'}</span>
-            </Button>
+            {/* Removed Save to Cloud button */}
           </div>
         </div>
       </CardHeader>
@@ -216,10 +201,9 @@ const FieldBookTable: FC = () => {
                         onChange={(e: ChangeEvent<HTMLInputElement>) =>
                           handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                         }
-                        readOnly={!col.input || isSaving}
+                        readOnly={!col.input}
                         className={`w-full h-8 text-sm px-2 ${!col.input ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
                         placeholder={col.key === 'sta1' || col.key === 'sta2' ? 'e.g. 12+34' : ''}
-                        disabled={isSaving}
                       />
                     </TableCell>
                   ))}

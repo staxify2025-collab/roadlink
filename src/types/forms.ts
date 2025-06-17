@@ -3,7 +3,7 @@
 
 // For FieldBookTable.tsx
 export interface FieldBookRow {
-  id: number; // Keep for local key, won't be saved directly if batching
+  id: number; 
   sta1: string;
   sta2: string;
   length: string;
@@ -11,25 +11,17 @@ export interface FieldBookRow {
   sy: string;
   ticket: string;
   tons: string;
-  totalTons: string; // This seems like a running total, manage locally or derive
+  totalTons: string; 
   lbs: string;
   rate: string;
   remarks: string;
 }
 
-// Structure for a single Field Book document in Firestore
-export interface FieldBookEntryDocument {
-  id?: string; // Firestore document ID
-  rows: FieldBookRow[];
-  entryRemarks?: string;
-  createdAt: any; // Firestore Timestamp or serverTimestamp()
-  entryDate: string; // e.g., "2024-07-30"
-  numberOfRows: number;
-}
+// FieldBookEntryDocument is no longer needed if not saving to Firestore
+// export interface FieldBookEntryDocument { ... }
 
-// For AldotBc101Form.tsx (matches existing state)
+// For AldotBc101Form.tsx (matches existing state, no Firestore specific fields like id or createdAt needed for local download)
 export interface AldotFormData {
-  id?: string; // Firestore document ID
   projectName: string;
   date: string;
   dayOfWeek: string;
@@ -60,25 +52,11 @@ export interface AldotFormData {
   tempStripeSolid: string;
   delays: string;
   inspectorName: string;
-  createdAt?: any; // Firestore Timestamp or serverTimestamp()
+  // Removed: createdAt?: any; // Firestore Timestamp or serverTimestamp()
+  // Removed: id?: string; // Firestore document ID
 }
 
 
-// For Dashboard Display
-export interface DashboardAldotFormEntry {
-  id: string;
-  projectName: string;
-  date: string;
-  workDayNumber: string;
-  contractor: string;
-  inspectorName: string;
-  createdAt: string; // ISO date string
-}
-
-export interface DashboardFieldBookEntry {
-  id: string;
-  entryDate: string; // Date the field book entry refers to
-  numberOfRows: number;
-  entryRemarks: string;
-  createdAt: string; // ISO date string when saved
-}
+// Dashboard types are no longer needed
+// export interface DashboardAldotFormEntry { ... }
+// export interface DashboardFieldBookEntry { ... }
