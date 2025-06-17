@@ -1,19 +1,19 @@
 
 "use client";
-import { useState, type ChangeEvent, type FC, useEffect } from 'react';
+import { useState, type ChangeEvent, type FC } from 'react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw } from 'lucide-react'; // Removed Save, Loader2
+import { Download, RefreshCw, Save, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
-// Removed: import { saveFieldBookEntry } from '@/services/firestoreService';
+import { saveFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow } from '@/types/forms';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
   Array(count).fill(null).map((_, index) => ({
-    id: index,
+    id: index, // This id is for client-side keying only, not for Firestore document id
     sta1: '',
     sta2: '',
     length: '',
@@ -27,24 +27,23 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
     remarks: '',
   }));
 
-
 const columns = [
-  { key: 'sta1', label: 'STA 1', input: true },
-  { key: 'sta2', label: 'STA 2', input: true },
-  { key: 'length', label: 'Length (ft)', input: false },
-  { key: 'width', label: 'Width (ft)', input: true },
-  { key: 'sy', label: 'SY', input: false },
-  { key: 'ticket', label: 'TICKET #', input: true },
-  { key: 'tons', label: 'TONS', input: true },
-  { key: 'totalTons', label: 'TOTAL TONS', input: true }, // Kept as input as per original spec
-  { key: 'lbs', label: 'LBS', input: false },
-  { key: 'rate', label: 'RATE (lbs/SY)', input: false },
-  { key: 'remarks', label: 'REMARKS', input: true },
+  { key: 'sta1', label: 'STA 1', input: true, type: 'text', placeholder: 'e.g. 12+34' },
+  { key: 'sta2', label: 'STA 2', input: true, type: 'text', placeholder: 'e.g. 14+56' },
+  { key: 'length', label: 'Length (ft)', input: false, type: 'text' },
+  { key: 'width', label: 'Width (ft)', input: true, type: 'number' },
+  { key: 'sy', label: 'SY', input: false, type: 'text' },
+  { key: 'ticket', label: 'TICKET #', input: true, type: 'text' },
+  { key: 'tons', label: 'TONS', input: true, type: 'number' },
+  { key: 'totalTons', label: 'TOTAL TONS', input: true, type: 'number' }, // Kept as input
+  { key: 'lbs', label: 'LBS', input: false, type: 'text' },
+  { key: 'rate', label: 'RATE (lbs/SY)', input: false, type: 'text' },
+  { key: 'remarks', label: 'REMARKS', input: true, type: 'text' },
 ];
 
 const parseStaToFeet = (sta: string): number => {
   if (!sta || typeof sta !== 'string') return NaN;
-  const cleanedSta = sta.replace(/\s*\+\s*/, '');
+  const cleanedSta = sta.replace(/\s*\+\s*/, ''); // Handles "12+34" and "12 + 34"
   const num = parseFloat(cleanedSta);
   return isNaN(num) ? NaN : num;
 };
@@ -59,7 +58,7 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
 
   let lengthNum = NaN;
   if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
-    lengthNum = Math.abs(sta2Feet - sta1Feet);
+    lengthNum = Math.abs(sta2Feet - sta1Feet); // Ensures positive length
     calculatedRow.length = lengthNum.toFixed(2);
   } else {
     calculatedRow.length = '';
@@ -90,16 +89,16 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
   return calculatedRow;
 };
 
-
 const FieldBookTable: FC = () => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
-  // Removed: const [isSaving, setIsSaving] = useState(false);
-  const { toast } = useToast(); // Keep for CSV export feedback
+  const [isSaving, setIsSaving] = useState(false);
+  const { toast } = useToast();
 
   const handleInputChange = (index: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
       const newRows = [...prevRows];
       const currentRow = { ...newRows[index], [field]: value };
+      // Only recalculate if one of the trigger fields changes
       if (['sta1', 'sta2', 'width', 'tons'].includes(field)) {
         newRows[index] = calculateRowFields(currentRow);
       } else {
@@ -117,7 +116,39 @@ const FieldBookTable: FC = () => {
     });
   };
 
-  // Removed handleSaveToCloud function
+  const handleSaveToCloud = async () => {
+    setIsSaving(true);
+    const nonEmptyRows = rows.filter(row => 
+        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
+    );
+
+    if (nonEmptyRows.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "No Data",
+            description: "Cannot save an empty field book to the cloud.",
+        });
+        setIsSaving(false);
+        return;
+    }
+
+    try {
+      const entryId = await saveFieldBookEntry({ rows: nonEmptyRows });
+      toast({
+        title: "Field Book Saved",
+        description: `Entry ID: ${entryId} saved to cloud successfully.`,
+      });
+    } catch (error) {
+      console.error("Failed to save field book:", error);
+      toast({
+        variant: "destructive",
+        title: "Save Failed",
+        description: "Could not save field book to cloud. Check console for details.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const exportToCSV = () => {
     const nonEmptyRows = rows.filter(row => 
@@ -163,18 +194,32 @@ const FieldBookTable: FC = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">Field Book</CardTitle>
-            <CardDescription>Enter field data. Calculations for Length, SY, LBS, and Rate are automatic. Use Export CSV to save.</CardDescription>
+            <CardDescription>Enter field data. Calculations are automatic. Save to cloud or export CSV.</CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows">
+            <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows" disabled={isSaving}>
               <RefreshCw className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Recalculate</span>
             </Button>
-            <Button onClick={exportToCSV} variant="default" size="sm">
+            <Button onClick={exportToCSV} variant="outline" size="sm" disabled={isSaving}>
               <Download className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Export CSV</span>
             </Button>
-            {/* Removed Save to Cloud button */}
+            <Button onClick={handleSaveToCloud} variant="default" size="sm" disabled={isSaving}>
+              {isSaving ? (
+                <>
+                  <Loader2 className="mr-0 sm:mr-2 h-4 w-4 animate-spin" />
+                  <span className="hidden sm:inline">Saving...</span>
+                  <span className="sm:hidden">Saving...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="mr-0 sm:mr-2 h-4 w-4" />
+                  <span className="hidden sm:inline">Save to Cloud</span>
+                  <span className="sm:hidden">Save</span>
+                </>
+              )}
+            </Button>
           </div>
         </div>
       </CardHeader>
@@ -196,14 +241,15 @@ const FieldBookTable: FC = () => {
                   {columns.map((col) => (
                     <TableCell key={col.key} className="p-1">
                       <Input
-                        type={ (col.key === 'width' || col.key === 'tons' || col.key === 'totalTons') ? "number" : "text"}
+                        type={col.type || "text"}
                         value={row[col.key as keyof Omit<FieldBookRow, 'id'>]}
                         onChange={(e: ChangeEvent<HTMLInputElement>) =>
                           handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                         }
                         readOnly={!col.input}
                         className={`w-full h-8 text-sm px-2 ${!col.input ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
-                        placeholder={col.key === 'sta1' || col.key === 'sta2' ? 'e.g. 12+34' : ''}
+                        placeholder={col.placeholder || ''}
+                        disabled={isSaving}
                       />
                     </TableCell>
                   ))}

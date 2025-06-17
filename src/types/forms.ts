@@ -1,9 +1,10 @@
 
 // src/types/forms.ts
+import type { Timestamp } from 'firebase/firestore';
 
 // For FieldBookTable.tsx
 export interface FieldBookRow {
-  id: number; 
+  id: number; // Client-side key only, not stored in Firestore directly on the row object
   sta1: string;
   sta2: string;
   length: string;
@@ -17,13 +18,18 @@ export interface FieldBookRow {
   remarks: string;
 }
 
-// FieldBookEntryDocument is no longer needed if not saving to Firestore
-// export interface FieldBookEntryDocument { ... }
+// Represents a Field Book document stored in Firestore
+export interface FieldBookEntryDocument {
+  id?: string; // Firestore document ID, added when fetching
+  rows: Omit<FieldBookRow, 'id'>[]; // Array of row data, client-side id is omitted
+  createdAt: Timestamp | Date; // Firestore Timestamp
+}
 
-// For AldotBc101Form.tsx (matches existing state, no Firestore specific fields like id or createdAt needed for local download)
+// For AldotBc101Form.tsx
 export interface AldotFormData {
+  id?: string; // Firestore document ID, added when fetching
   projectName: string;
-  date: string;
+  date: string; // Stored as string as input by user
   dayOfWeek: string;
   weather: string;
   tempHigh: string;
@@ -52,11 +58,21 @@ export interface AldotFormData {
   tempStripeSolid: string;
   delays: string;
   inspectorName: string;
-  // Removed: createdAt?: any; // Firestore Timestamp or serverTimestamp()
-  // Removed: id?: string; // Firestore document ID
+  createdAt?: Timestamp | Date; // Firestore Timestamp
 }
 
+// For Dashboard - ALDOT Forms List
+export interface DashboardAldotFormEntry {
+  id: string;
+  projectName: string;
+  date: string; // This is the form's date field, not createdAt
+  inspectorName: string;
+  createdAt: Timestamp | Date; // To know when it was saved
+}
 
-// Dashboard types are no longer needed
-// export interface DashboardAldotFormEntry { ... }
-// export interface DashboardFieldBookEntry { ... }
+// For Dashboard - Field Book Entries List
+export interface DashboardFieldBookEntry {
+  id: string;
+  createdAt: Timestamp | Date; // To know when it was saved
+  rows: Omit<FieldBookRow, 'id'>[]; // Include rows data for potential quick view or summary
+}

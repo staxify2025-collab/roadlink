@@ -7,14 +7,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Download, CalendarDays, CloudSun, Thermometer, Clock, Users, HardHat, Truck, Shovel, BarChart3, Ruler, DraftingCompass, AlertTriangle, UserCircle } from 'lucide-react';
+import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-// Removed: import { saveAldotForm } from '@/services/firestoreService';
+import { saveAldotForm } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
 
 const AldotBc101Form = () => {
   const { toast } = useToast();
-  // Removed: const [isSaving, setIsSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState<AldotFormData>({
     projectName: '',
     date: new Date().toISOString().split('T')[0],
@@ -50,7 +50,7 @@ const AldotBc101Form = () => {
 
   useEffect(() => {
     if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00'); // Ensure correct date parsing for local timezone
+      const dateObj = new Date(formData.date + 'T00:00:00');
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
     } else {
@@ -78,13 +78,30 @@ const AldotBc101Form = () => {
     URL.revokeObjectURL(url);
     toast({
       title: "Form Data Downloading",
-      description: "Your ALDOT BC-101 form data is downloading as a JSON file.",
+      description: "ALDOT BC-101 form data is downloading as JSON.",
     });
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    handleDownload();
+    setIsSaving(true);
+    try {
+      const savedFormId = await saveAldotForm(formData);
+      toast({
+        title: "Form Saved to Cloud",
+        description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
+      });
+      // Optionally, reset form or redirect here
+    } catch (error) {
+      console.error("Failed to save ALDOT form:", error);
+      toast({
+        variant: "destructive",
+        title: "Save Failed",
+        description: "Could not save ALDOT BC-101 form to the cloud. Please check console for details.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -94,7 +111,7 @@ const AldotBc101Form = () => {
           <ClipboardEdit className="h-7 w-7 text-primary" />
           ALDOT Construction Form BC-101
         </CardTitle>
-        <CardDescription>Daily Construction Report. Fill all applicable fields and download the data.</CardDescription>
+        <CardDescription>Daily Construction Report. Fill all applicable fields and save to cloud or download.</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-8">
@@ -271,11 +288,24 @@ const AldotBc101Form = () => {
           </div>
 
         </CardContent>
-        <CardFooter>
-          <Button type="submit" className="w-full md:w-auto md:ml-auto">
-            <Download className="mr-2 h-4 w-4" />
-            Download Form Data
-          </Button>
+        <CardFooter className="flex flex-col sm:flex-row justify-end gap-3">
+            <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving}>
+                <Download className="mr-2 h-4 w-4" />
+                Download JSON
+            </Button>
+            <Button type="submit" className="w-full sm:w-auto" disabled={isSaving}>
+                {isSaving ? (
+                    <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Saving...
+                    </>
+                ) : (
+                    <>
+                        <Save className="mr-2 h-4 w-4" />
+                        Save & Submit Form BC-101
+                    </>
+                )}
+            </Button>
         </CardFooter>
       </form>
     </Card>
