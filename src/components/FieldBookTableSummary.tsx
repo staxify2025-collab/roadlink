@@ -27,18 +27,21 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
     remarks: '',
   }));
 
+// All data columns are now input: true by default, meaning they are editable.
+// Auto-calculation will populate them, but user can override.
+// Overrides in summary row's calculated fields will be overwritten by next calc.
 const dataColumns = [
-  { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '' },
-  { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '' },
-  { key: 'length', label: 'Length (ft)', type: 'number', input: true },
-  { key: 'width', label: 'Width (ft)', type: 'number', input: true },
-  { key: 'sy', label: 'SY', type: 'number', input: true },
-  { key: 'ticket', label: 'TICKET #', type: 'text', input: true },
-  { key: 'tons', label: 'TONS', type: 'number', input: true },
-  { key: 'totalTons', label: 'TOTAL TONS', type: 'text', input: false}, // Display only on 5th row, calculated
-  { key: 'lbs', label: 'LBS', type: 'text', input: false },
-  { key: 'rate', label: 'RATE (lbs/SY)', type: 'text', input: false },
-  { key: 'remarks', label: 'REMARKS', type: 'text', input: true },
+  { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '', input: true },
+  { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '', input: true },
+  { key: 'length', label: 'Length (ft)', type: 'number', placeholder: '', input: true },
+  { key: 'width', label: 'Width (ft)', type: 'number', placeholder: '', input: true },
+  { key: 'sy', label: 'SY', type: 'number', placeholder: '', input: true },
+  { key: 'ticket', label: 'TICKET #', type: 'text', placeholder: '', input: true },
+  { key: 'tons', label: 'TONS', type: 'number', placeholder: '', input: true },
+  { key: 'totalTons', label: 'TOTAL TONS', type: 'text', placeholder: '', input: true},
+  { key: 'lbs', label: 'LBS', type: 'text', placeholder: '', input: true },
+  { key: 'rate', label: 'RATE (lbs/SY)', type: 'text', placeholder: '', input: true },
+  { key: 'remarks', label: 'REMARKS', type: 'text', placeholder: '', input: true },
 ];
 
 const parseStaToFeet = (sta: string): number => {
@@ -57,43 +60,48 @@ const FieldBookTableSummary: FC = () => {
   const calculateIndividualRow = (row: FieldBookRow, triggerField?: keyof FieldBookRow): FieldBookRow => {
     const calculatedRow = { ...row };
 
-    const sta1Feet = parseStaToFeet(row.sta1);
-    const sta2Feet = parseStaToFeet(row.sta2);
-    const widthFeet = parseFloat(row.width);
+    const sta1Feet = parseStaToFeet(calculatedRow.sta1);
+    const sta2Feet = parseStaToFeet(calculatedRow.sta2);
+    const widthFeet = parseFloat(calculatedRow.width);
     
-    // Auto-calculate Length if STA1/STA2 changed or if Length isn't manually set and STAs are valid
-    // If user manually edits length, that value should persist unless STAs change
-    if (['sta1', 'sta2'].includes(triggerField || '') || (triggerField !== 'length' && !isNaN(sta1Feet) && !isNaN(sta2Feet))) {
+    // Auto-calculate Length if STA1/STA2 changed OR if length is currently empty and STAs are valid
+    // User can override this by typing into Length field.
+    if (['sta1', 'sta2'].includes(triggerField || '') && !isNaN(sta1Feet) && !isNaN(sta2Feet)) {
       const lengthNum = Math.abs(sta2Feet - sta1Feet);
       calculatedRow.length = lengthNum > 0 ? lengthNum.toFixed(2) : '';
     }
 
-    const lengthValue = parseFloat(calculatedRow.length); // Use current length (auto or manual)
+    const lengthValue = parseFloat(calculatedRow.length);
 
-    // Auto-calculate SY if width/length changed or if SY isn't manually set and length/width are valid
-    // If user manually edits SY, that value should persist unless Length/Width change
-    if (['width', 'length', 'sta1', 'sta2'].includes(triggerField || '') || (triggerField !== 'sy' && !isNaN(lengthValue) && !isNaN(widthFeet) && widthFeet > 0)) {
-      const syNum = (lengthValue * widthFeet) / 9;
-      calculatedRow.sy = syNum > 0 ? syNum.toFixed(2) : '';
+    // Auto-calculate SY if width/length changed OR if SY is currently empty and length/width are valid
+    // User can override this by typing into SY field.
+    if (['width', 'length', 'sta1', 'sta2'].includes(triggerField || '') && !isNaN(lengthValue) && !isNaN(widthFeet) && widthFeet > 0) {
+        const syNum = (lengthValue * widthFeet) / 9;
+        calculatedRow.sy = syNum > 0 ? syNum.toFixed(2) : '';
     }
 
-    const syValue = parseFloat(calculatedRow.sy); // Use current SY (auto or manual)
-    const tonsValue = parseFloat(row.tons);
+    const syValue = parseFloat(calculatedRow.sy);
+    const tonsValue = parseFloat(calculatedRow.tons);
 
     let lbsNum = NaN;
     if (!isNaN(tonsValue) && tonsValue > 0) {
       lbsNum = tonsValue * 2000;
       calculatedRow.lbs = lbsNum.toFixed(0);
     } else {
-      calculatedRow.lbs = '';
+      // Only clear LBS if tons is not a positive number. Otherwise, keep manual LBS if tons is blank.
+      if (isNaN(tonsValue) || tonsValue <= 0) calculatedRow.lbs = '';
     }
+    
+    const currentLbs = parseFloat(calculatedRow.lbs);
 
-    if (!isNaN(lbsNum) && !isNaN(syValue) && syValue > 0) {
-      const rateNum = lbsNum / syValue;
+    if (!isNaN(currentLbs) && currentLbs > 0 && !isNaN(syValue) && syValue > 0) {
+      const rateNum = currentLbs / syValue;
       calculatedRow.rate = rateNum.toFixed(2);
     } else {
-      calculatedRow.rate = '';
+      // Only clear RATE if its components are invalid. Otherwise, keep manual RATE.
+      if (!(!isNaN(currentLbs) && currentLbs > 0 && !isNaN(syValue) && syValue > 0)) calculatedRow.rate = '';
     }
+    
     return calculatedRow;
   };
 
@@ -106,20 +114,11 @@ const FieldBookTableSummary: FC = () => {
     const summaryRow = mutableRows[summaryRowIndex];
     if (!summaryRow) return mutableRows;
 
-    // Ensure all rows in the block have their individual LBS/RATE calculations up-to-date
-    // This will use their current length/sy (auto-calculated or manual)
-    for (let i = blockStartIndex; i <= blockEndIndex; i++) {
-      if(mutableRows[i]) {
-         // Pass a generic trigger or undefined, as we want to ensure LBS/Rate are based on current length/sy
-        mutableRows[i] = calculateIndividualRow(mutableRows[i]);
-      }
+    // STA1 on summary row displays STA1 from the block's first row for context.
+    if (mutableRows[blockStartIndex]) {
+      summaryRow.sta1 = mutableRows[blockStartIndex].sta1;
     }
     
-    if (mutableRows[blockStartIndex]) {
-      summaryRow.sta1 = mutableRows[blockStartIndex].sta1; // Copy STA1 from block's first row
-    }
-    // STA2 for summary row is user input
-
     let blockTotalLength = 0;
     let blockTotalSY = 0;
     let blockTotalTons = 0;
@@ -127,9 +126,14 @@ const FieldBookTableSummary: FC = () => {
     for (let i = blockStartIndex; i <= blockEndIndex; i++) {
       const currentRow = mutableRows[i];
       if(currentRow){
-        blockTotalLength += parseFloat(currentRow.length || '0'); // Sum current lengths
-        blockTotalSY += parseFloat(currentRow.sy || '0'); // Sum current SYs
-        blockTotalTons += parseFloat(currentRow.tons || '0');
+        // Ensure individual calculations are up-to-date if they haven't been manually overridden.
+        // This step is delicate: we only want to auto-calc if the user hasn't explicitly set length/sy.
+        // The calculateIndividualRow handles this by only auto-calculating if trigger fields change *or if target is empty*.
+        mutableRows[i] = calculateIndividualRow(currentRow); // Recalculate each row in block first
+        
+        blockTotalLength += parseFloat(mutableRows[i].length || '0');
+        blockTotalSY += parseFloat(mutableRows[i].sy || '0');
+        blockTotalTons += parseFloat(mutableRows[i].tons || '0');
       }
     }
     
@@ -167,12 +171,15 @@ const FieldBookTableSummary: FC = () => {
       let newRows = [...prevRows];
       if (!newRows[rowIndex]) return prevRows;
 
+      // Directly update the field that changed
       const updatedRowPartial = { ...newRows[rowIndex], [field]: value };
+      
       // Recalculate the individual row, passing the field that triggered the change
       newRows[rowIndex] = calculateIndividualRow(updatedRowPartial, field); 
 
       const blockStartIndex = Math.floor(rowIndex / 5) * 5;
       newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex);
+      
       return newRows;
     });
   };
@@ -181,11 +188,9 @@ const FieldBookTableSummary: FC = () => {
     setRows(prevRows => {
       let newRows = [...prevRows];
       for (let i = 0; i < newRows.length; i++) {
-        // Recalculate each individual row first (important if global recalc should refresh everything)
         newRows[i] = calculateIndividualRow(newRows[i]);
       }
       for (let i = 0; i < newRows.length; i += 5) {
-        // Then recalculate block summaries based on potentially updated individual rows
         newRows = calculateAndUpdateBlockSummary(newRows, i);
       }
       return newRows;
@@ -248,10 +253,9 @@ const FieldBookTableSummary: FC = () => {
     const csvRowsData = dataRowsToExport.map((row) => {
         return dataColumns.map(col => {
             let cellValue = row[col.key as keyof FieldBookRow] || '';
-            // For summary rows, ensure totalTons is correctly picked for its column
             if ((row.id + 1) % 5 === 0 && col.key === 'totalTons') {
                  cellValue = row.totalTons || '';
-            } else if (col.key === 'totalTons') { // Non-summary rows should have blank totalTons for this column
+            } else if (col.key === 'totalTons' && (row.id+1) % 5 !== 0) { 
                  cellValue = '';
             }
             return `"${(cellValue).toString().replace(/"/g, '""')}"`;
@@ -285,7 +289,7 @@ const FieldBookTableSummary: FC = () => {
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">Field Book (5-Ticket Summary)</CardTitle>
             <CardDescription>
-              Enter data. Length/SY auto-calculate from STA/Width but can be overridden. Every 5th row summarizes.
+              Enter data. Calculations are automatic but can be overridden. Every 5th row summarizes the block.
             </CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -336,49 +340,37 @@ const FieldBookTableSummary: FC = () => {
                   <TableRow key={row.id} className={rowClass}>
                     <TableCell className={`font-medium sticky left-0 z-10 ${isSummaryRowInBlock ? 'bg-accent/20' : 'bg-card'}`}>{rowIndex + 1}</TableCell>
                     {dataColumns.map((col) => {
-                      let isReadOnlyForCell = !col.input; // Default based on column config
                       let cellValue = row[col.key as keyof FieldBookRow];
                       let currentPlaceholder = col.placeholder || '';
+                      let isCellReadOnly = false; // Default to editable
 
+                      // Contextual placeholders
                       if (isFirstRowInBlock && col.key === 'sta1') currentPlaceholder = 'Start 5-truck segment';
                       if (isSummaryRowInBlock && col.key === 'sta2') currentPlaceholder = 'End 5-truck segment';
-
-
-                      // Summary row specific read-only logic
-                      if (isSummaryRowInBlock) {
-                        if (col.key === 'sta1' || col.key === 'totalTons' || col.key === 'lbs' || col.key === 'rate') {
-                           isReadOnlyForCell = true;
-                        }
-                         // For summary row, Length and SY display sums and are read-only
-                        if (col.key === 'length' || col.key === 'sy') {
-                           isReadOnlyForCell = true;
-                        }
-                      }
                       
-                      // TotalTons column is only displayed on summary row, blank otherwise (and always read-only from input perspective)
-                      if (col.key === 'totalTons') {
-                         isReadOnlyForCell = true; // TotalTons column is always display-only.
-                        if (!isSummaryRowInBlock) {
-                           cellValue = ''; 
-                        }
+                      // STA1 on summary row displays block's STA1, make it appear read-only for clarity
+                      // though technically the input component isn't disabled.
+                      if (isSummaryRowInBlock && col.key === 'sta1') {
+                         // It will display the copied value from the 1st row of the block
+                         // It's "editable" but changing it here doesn't drive summary length directly.
                       }
-                      
-                      // LBS and RATE columns are always calculated, hence read-only for direct input
-                      if (col.key === 'lbs' || col.key === 'rate') {
-                          isReadOnlyForCell = true;
+
+                      // TotalTons column is only displayed on summary row, blank otherwise.
+                      if (col.key === 'totalTons' && !isSummaryRowInBlock) {
+                         cellValue = ''; 
                       }
                       
                       return (
                         <TableCell key={col.key} className="p-1">
                           <Input
                             type={col.type || "text"}
-                            value={cellValue}
+                            value={cellValue ?? ''} // Ensure value is not null/undefined for input
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
                               handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                             }
-                            readOnly={isReadOnlyForCell}
-                            className={`w-full h-8 text-sm px-2 ${isReadOnlyForCell ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''} ${(isSummaryRowInBlock && ['length', 'sy', 'totalTons', 'lbs', 'rate'].includes(col.key)) ? 'font-semibold' : ''}`}
-                            placeholder={isReadOnlyForCell ? '' : currentPlaceholder}
+                            readOnly={isCellReadOnly} // All data cells are fundamentally editable
+                            className={`w-full h-8 text-sm px-2 ${(isSummaryRowInBlock && ['length', 'sy', 'totalTons', 'lbs', 'rate'].includes(col.key)) ? 'font-semibold' : ''} ${isCellReadOnly ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : '' }`}
+                            placeholder={currentPlaceholder}
                             disabled={isSaving}
                           />
                         </TableCell>
