@@ -16,37 +16,31 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
     id: index,
     sta1: '',
     sta2: '',
-    length: '',
+    length: '', // User input
     width: '',
-    sy: '',
+    sy: '', // User input
     ticket: '',
     tons: '',
-    totalTons: '',
-    lbs: '',
-    rate: '',
+    totalTons: '', // Calculated on 5th row
+    lbs: '', // Calculated
+    rate: '', // Calculated
     remarks: '',
   }));
 
 const dataColumns = [
-  { key: 'sta1', label: 'STA 1', type: 'text', placeholder: 'e.g. 10+00' },
-  { key: 'sta2', label: 'STA 2', type: 'text', placeholder: 'e.g. 15+00' },
-  { key: 'length', label: 'Length (ft)', type: 'text' }, // Calculated per row / summed on 5th
+  { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '' },
+  { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '' },
+  { key: 'length', label: 'Length (ft)', type: 'number' }, // Now user input
   { key: 'width', label: 'Width (ft)', type: 'number' },
-  { key: 'sy', label: 'SY', type: 'text' }, // Calculated per row / summed on 5th
+  { key: 'sy', label: 'SY', type: 'number' }, // Now user input
   { key: 'ticket', label: 'TICKET #', type: 'text' },
-  { key: 'tons', label: 'TONS', type: 'number' }, // Individual truck tons
-  { key: 'totalTons', label: 'TOTAL TONS', type: 'text'}, // Sum for block on 5th row
-  { key: 'lbs', label: 'LBS', type: 'text' }, // Calculated per row / for block on 5th
-  { key: 'rate', label: 'RATE (lbs/SY)', type: 'text' }, // Calculated per row / for block on 5th
+  { key: 'tons', label: 'TONS', type: 'number' },
+  { key: 'totalTons', label: 'TOTAL TONS', type: 'text'}, // Display only on 5th row, calculated
+  { key: 'lbs', label: 'LBS', type: 'text' }, // Calculated
+  { key: 'rate', label: 'RATE (lbs/SY)', type: 'text' }, // Calculated
   { key: 'remarks', label: 'REMARKS', type: 'text' },
 ];
 
-const parseStaToFeet = (sta: string): number => {
-  if (!sta || typeof sta !== 'string') return NaN;
-  const cleanedSta = sta.replace(/\s*\+\s*/, '');
-  const num = parseFloat(cleanedSta);
-  return isNaN(num) ? NaN : num;
-};
 
 const FieldBookTableSummary: FC = () => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
@@ -55,26 +49,11 @@ const FieldBookTableSummary: FC = () => {
 
   const calculateIndividualRow = (row: FieldBookRow): FieldBookRow => {
     const calculatedRow = { ...row };
-    const sta1Feet = parseStaToFeet(row.sta1);
-    const sta2Feet = parseStaToFeet(row.sta2);
-    const widthFeet = parseFloat(row.width);
+    // Length and SY are now direct inputs, no calculation here for them.
+    // Width is also a direct input.
+
     const tonsValue = parseFloat(row.tons);
-
-    let lengthNum = NaN;
-    if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
-      lengthNum = Math.abs(sta2Feet - sta1Feet);
-      calculatedRow.length = lengthNum.toFixed(2);
-    } else {
-      calculatedRow.length = '';
-    }
-
-    let syNum = NaN;
-    if (!isNaN(lengthNum) && !isNaN(widthFeet) && widthFeet > 0) {
-      syNum = (lengthNum * widthFeet) / 9;
-      calculatedRow.sy = syNum.toFixed(2);
-    } else {
-      calculatedRow.sy = '';
-    }
+    const syValue = parseFloat(row.sy); // Use directly entered SY
 
     let lbsNum = NaN;
     if (!isNaN(tonsValue) && tonsValue > 0) {
@@ -84,8 +63,8 @@ const FieldBookTableSummary: FC = () => {
       calculatedRow.lbs = '';
     }
 
-    if (!isNaN(lbsNum) && !isNaN(syNum) && syNum > 0) {
-      const rateNum = lbsNum / syNum;
+    if (!isNaN(lbsNum) && !isNaN(syValue) && syValue > 0) {
+      const rateNum = lbsNum / syValue;
       calculatedRow.rate = rateNum.toFixed(2);
     } else {
       calculatedRow.rate = '';
@@ -96,48 +75,39 @@ const FieldBookTableSummary: FC = () => {
 
   const calculateAndUpdateBlockSummary = (currentRows: FieldBookRow[], blockStartIndex: number): FieldBookRow[] => {
     const mutableRows = [...currentRows];
-    const blockEndIndex = Math.min(blockStartIndex + 4, mutableRows.length - 1); // Ensure not out of bounds
+    const blockEndIndex = Math.min(blockStartIndex + 4, mutableRows.length - 1);
     const summaryRowIndex = blockEndIndex;
-
-    // Ensure all rows in the block have their individual calculations up-to-date
-    for (let i = blockStartIndex; i <= blockEndIndex; i++) {
-      if(mutableRows[i]) { // Check if row exists
-        mutableRows[i] = calculateIndividualRow(mutableRows[i]);
-      }
-    }
     
     const summaryRow = mutableRows[summaryRowIndex];
     if (!summaryRow) return mutableRows;
 
-
-    // Copy STA 1 from the first row of the block to the summary row (5th row) for context
-    if (mutableRows[blockStartIndex]) {
-      summaryRow.sta1 = mutableRows[blockStartIndex].sta1; // This is for display on summary row
+    // Ensure all rows in the block have their individual LBS/RATE calculations up-to-date
+    for (let i = blockStartIndex; i <= blockEndIndex; i++) {
+      if(mutableRows[i]) {
+        mutableRows[i] = calculateIndividualRow(mutableRows[i]);
+      }
     }
 
+    if (mutableRows[blockStartIndex]) {
+      summaryRow.sta1 = mutableRows[blockStartIndex].sta1;
+    }
 
     let blockTotalLength = 0;
+    let blockTotalSY = 0;
     let blockTotalTons = 0;
 
     for (let i = blockStartIndex; i <= blockEndIndex; i++) {
       const currentRow = mutableRows[i];
       if(currentRow){
         blockTotalLength += parseFloat(currentRow.length || '0');
+        blockTotalSY += parseFloat(currentRow.sy || '0');
         blockTotalTons += parseFloat(currentRow.tons || '0');
       }
     }
     
-    summaryRow.length = blockTotalLength > 0 ? blockTotalLength.toFixed(2) : ''; // Total length for the block
+    summaryRow.length = blockTotalLength > 0 ? blockTotalLength.toFixed(2) : ''; // Sum of entered lengths
+    summaryRow.sy = blockTotalSY > 0 ? blockTotalSY.toFixed(2) : ''; // Sum of entered SYs
     summaryRow.totalTons = blockTotalTons > 0 ? blockTotalTons.toFixed(2) : '';
-
-    const summaryWidthFt = parseFloat(summaryRow.width); // Width for summary SY is taken from 5th row's width input
-    let blockTotalSY = NaN;
-    if (blockTotalLength > 0 && !isNaN(summaryWidthFt) && summaryWidthFt > 0) {
-      blockTotalSY = (blockTotalLength * summaryWidthFt) / 9;
-      summaryRow.sy = blockTotalSY.toFixed(2);
-    } else {
-      summaryRow.sy = '';
-    }
 
     let blockTotalLbs = NaN;
     if (blockTotalTons > 0) {
@@ -147,22 +117,18 @@ const FieldBookTableSummary: FC = () => {
       summaryRow.lbs = '';
     }
 
-    if (!isNaN(blockTotalLbs) && !isNaN(blockTotalSY) && blockTotalSY > 0) {
+    if (!isNaN(blockTotalLbs) && blockTotalSY > 0) { // Use blockTotalSY (summed)
       const blockRate = blockTotalLbs / blockTotalSY;
       summaryRow.rate = blockRate.toFixed(2);
     } else {
       summaryRow.rate = '';
     }
     
-    // Clear summary-like fields for non-summary rows in the block if they were not individually calculated
     for (let i = blockStartIndex; i < summaryRowIndex; i++) {
         if(mutableRows[i]) {
-             // mutableRows[i] already has its individual calculations from calculateIndividualRow
-             // We just need to ensure totalTons is blank for them
-            mutableRows[i].totalTons = '';
+            mutableRows[i].totalTons = ''; // Clear totalTons for non-summary rows
         }
     }
-
 
     return mutableRows;
   };
@@ -170,13 +136,13 @@ const FieldBookTableSummary: FC = () => {
   const handleInputChange = (rowIndex: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
       let newRows = [...prevRows];
-      if (!newRows[rowIndex]) return prevRows; // Should not happen
+      if (!newRows[rowIndex]) return prevRows;
 
       const updatedRowPartial = { ...newRows[rowIndex], [field]: value };
-      newRows[rowIndex] = calculateIndividualRow(updatedRowPartial); // First, calculate for the row that changed
+      newRows[rowIndex] = calculateIndividualRow(updatedRowPartial); 
 
       const blockStartIndex = Math.floor(rowIndex / 5) * 5;
-      newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex); // Then, recalculate the whole block
+      newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex);
       return newRows;
     });
   };
@@ -278,8 +244,7 @@ const FieldBookTableSummary: FC = () => {
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">Field Book (5-Ticket Summary)</CardTitle>
             <CardDescription>
-              Enter data for segments. Rows 1-4 calculate individually if STA1/STA2 provided.
-              Row 5 of each block summarizes the 5-truck segment.
+              Enter data. Length and SY are manual inputs. Every 5th row summarizes the block.
             </CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -332,26 +297,25 @@ const FieldBookTableSummary: FC = () => {
                     {dataColumns.map((col) => {
                       let isReadOnly = false;
                       let cellValue = row[col.key as keyof FieldBookRow];
-                      let placeholder = col.placeholder || '';
+                      let currentPlaceholder = col.placeholder || '';
 
-                      // Determine read-only status
-                      if (['length', 'sy', 'lbs', 'rate', 'totalTons'].includes(col.key)) {
-                        isReadOnly = true; // These are always calculated
+                      if (isFirstRowInBlock && col.key === 'sta1') currentPlaceholder = 'Start 5-truck segment';
+                      if (isSummaryRowInBlock && col.key === 'sta2') currentPlaceholder = 'End 5-truck segment';
+
+
+                      // Calculated fields are read-only
+                      if (['lbs', 'rate'].includes(col.key)) {
+                        isReadOnly = true;
                       }
-                      if (isSummaryRowInBlock && col.key === 'sta1') {
-                         isReadOnly = true; // STA1 on summary row is copied from block's first row
+                      // On summary row, STA1 (copied), Length (sum), SY (sum), TotalTons (sum) are read-only displays
+                      if (isSummaryRowInBlock && (col.key === 'sta1' || col.key === 'length' || col.key === 'sy' || col.key === 'totalTons')) {
+                        isReadOnly = true;
                       }
-
-
+                      // TotalTons is only shown on summary row
                       if (col.key === 'totalTons' && !isSummaryRowInBlock) {
-                        cellValue = ''; // Only show totalTons on summary row
+                        cellValue = ''; 
                       }
                       
-                      // Adjust placeholders for context
-                      if (isFirstRowInBlock && col.key === 'sta1') placeholder = 'Start 5-truck segment';
-                      if (isSummaryRowInBlock && col.key === 'sta2') placeholder = 'End 5-truck segment';
-
-
                       return (
                         <TableCell key={col.key} className="p-1">
                           <Input
@@ -362,7 +326,7 @@ const FieldBookTableSummary: FC = () => {
                             }
                             readOnly={isReadOnly}
                             className={`w-full h-8 text-sm px-2 ${isReadOnly ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''} ${(isSummaryRowInBlock && ['length', 'sy', 'totalTons', 'lbs', 'rate'].includes(col.key)) ? 'font-semibold' : ''}`}
-                            placeholder={isReadOnly ? '' : placeholder}
+                            placeholder={isReadOnly ? '' : currentPlaceholder}
                             disabled={isSaving}
                           />
                         </TableCell>
