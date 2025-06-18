@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, type ChangeEvent, type FC, Fragment } from 'react';
+import { useState, type ChangeEvent, type FC } from 'react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -21,7 +21,7 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
     sy: '',
     ticket: '',
     tons: '',
-    totalTons: '', // Will be used to store sum for display in 'tons' column on 5th row
+    totalTons: '', 
     lbs: '',
     rate: '',
     remarks: '',
@@ -34,7 +34,8 @@ const dataColumns = [
   { key: 'width', label: 'Width (ft)', type: 'number' },
   { key: 'sy', label: 'SY', type: 'text' },
   { key: 'ticket', label: 'TICKET #', type: 'text' },
-  { key: 'tons', label: 'TONS', type: 'number' }, // Individual truck tons / Total on 5th row
+  { key: 'tons', label: 'TONS', type: 'number' },
+  { key: 'totalTons', label: 'TOTAL TONS', type: 'text'}, // New column
   { key: 'lbs', label: 'LBS', type: 'text' },
   { key: 'rate', label: 'RATE (lbs/SY)', type: 'text' },
   { key: 'remarks', label: 'REMARKS', type: 'text' },
@@ -56,7 +57,7 @@ const FieldBookTableSummary: FC = () => {
     const mutableRows = [...currentRows];
     const blockEndIndex = blockStartIndex + 4;
 
-    if (blockEndIndex >= mutableRows.length) return mutableRows; // Ensure block is within bounds
+    if (blockEndIndex >= mutableRows.length) return mutableRows; 
 
     const sta1InputRow = mutableRows[blockStartIndex];
     const sta2InputRow = mutableRows[blockEndIndex];
@@ -85,8 +86,7 @@ const FieldBookTableSummary: FC = () => {
     for (let i = blockStartIndex; i <= blockEndIndex; i++) {
       sumTons += parseFloat(mutableRows[i].tons || '0');
     }
-    // Store sum in 'totalTons' for clarity, but display it in the 'tons' field of the 5th row
-    mutableRows[blockEndIndex].totalTons = sumTons.toFixed(2);
+    mutableRows[blockEndIndex].totalTons = sumTons > 0 ? sumTons.toFixed(2) : '';
 
 
     let lbsNum = NaN;
@@ -104,23 +104,18 @@ const FieldBookTableSummary: FC = () => {
       mutableRows[blockEndIndex].rate = '';
     }
 
-    // Clear specific calculated fields for rows 1-4 of the block
     for (let i = blockStartIndex; i < blockEndIndex; i++) {
       mutableRows[i].length = '';
       mutableRows[i].sy = '';
       mutableRows[i].lbs = '';
       mutableRows[i].rate = '';
-      mutableRows[i].totalTons = ''; // Clear totalTons for non-summary rows
+      mutableRows[i].totalTons = ''; 
     }
     
-    // Ensure STA1 from row 1 is shown (read-only) on row 5, STA2 from row 5 on row 1 (read-only for display convenience)
-    // This is more for visual aid if desired, actual calculation uses correct sources.
-    // For now, let's keep input fields clean and calculations direct.
-
     return mutableRows;
   };
 
-  const handleInputChange = (rowIndex: number, field: keyof Omit<FieldBookRow, 'id' | 'totalTons'>, value: string) => {
+  const handleInputChange = (rowIndex: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
       let newRows = [...prevRows];
       const updatedRow = { ...newRows[rowIndex], [field]: value };
@@ -195,13 +190,9 @@ const FieldBookTableSummary: FC = () => {
     }
 
     const header = dataColumns.map(c => c.label).join(',') + '\n';
-    const csvRowsData = dataRowsToExport.map((row, rowIndex) => {
+    const csvRowsData = dataRowsToExport.map((row) => {
         return dataColumns.map(col => {
             let cellValue = row[col.key as keyof FieldBookRow] || '';
-            // For the 5th row's 'tons' column, use the 'totalTons' value if available
-            if (col.key === 'tons' && (rowIndex + 1) % 5 === 0 && row.totalTons) {
-                cellValue = row.totalTons;
-            }
             return `"${(cellValue).toString().replace(/"/g, '""')}"`;
         }).join(',');
     }).join('\n');
@@ -285,33 +276,27 @@ const FieldBookTableSummary: FC = () => {
 
                       if (col.key === 'sta1') isReadOnly = !isFirstInBlock;
                       if (col.key === 'sta2') isReadOnly = !isLastInBlock;
-                      if (['length', 'sy', 'lbs', 'rate'].includes(col.key)) {
-                        isReadOnly = true; // These are always calculated
-                        if (!isLastInBlock) cellValue = ''; // Only show on 5th row
+                      if (['length', 'sy', 'lbs', 'rate', 'totalTons'].includes(col.key)) {
+                        isReadOnly = true; 
+                        if (!isLastInBlock) cellValue = ''; 
                       }
                       
-                      // For the 5th row, the 'tons' column should display totalTons
-                      if (col.key === 'tons' && isLastInBlock) {
-                        cellValue = row.totalTons || row.tons; // Display sum, allow input if sum is 0
-                        // If we want tons on 5th row to be purely display of sum:
-                        // isReadOnly = true; cellValue = row.totalTons || '';
-                        // Current setup allows inputting 5th truck tons, then sum is displayed in totalTons and used for LBS/Rate
-                        // For the 'tons' cell on 5th row to show the sum:
-                        cellValue = row.totalTons ? row.totalTons : (isLastInBlock ? '0.00' : row.tons);
-                        if(isLastInBlock) isReadOnly = true; // Make total tons display only
+                      if (col.key === 'width' && !isLastInBlock) {
+                         // Allow width input for all rows if needed, but summary uses 5th row width
+                         // isReadOnly = true; cellValue = ''; // If width is only for summary on 5th row.
+                         // For now, allow width input on all rows.
                       }
-
-
+                      
                       return (
                         <TableCell key={col.key} className="p-1">
                           <Input
                             type={col.type || "text"}
                             value={cellValue}
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                              handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id' | 'totalTons'>, e.target.value)
+                              handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                             }
                             readOnly={isReadOnly}
-                            className={`w-full h-8 text-sm px-2 ${isReadOnly ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''} ${isLastInBlock && ['length', 'sy', 'lbs', 'rate', 'tons'].includes(col.key) ? 'font-semibold' : ''}`}
+                            className={`w-full h-8 text-sm px-2 ${isReadOnly ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''} ${isLastInBlock && ['length', 'sy', 'lbs', 'rate', 'totalTons'].includes(col.key) ? 'font-semibold' : ''}`}
                             placeholder={isReadOnly ? '' : col.placeholder || ''}
                             disabled={isSaving}
                           />
@@ -332,5 +317,4 @@ const FieldBookTableSummary: FC = () => {
 };
 
 export default FieldBookTableSummary;
-
     
