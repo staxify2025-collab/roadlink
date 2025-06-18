@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, Camera, ClipboardEdit, LayoutDashboard } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, Camera, ClipboardEdit, LayoutDashboard, ListChecks } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -16,6 +16,12 @@ const features = [
     description: 'Mobile-friendly fillable field notes. Save to cloud & export to CSV.',
     href: '/field-book',
     icon: <BookOpenText className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Field Book (5-Ticket Summary)',
+    description: 'Field notes with automatic 5-ticket summary calculations.',
+    href: '/field-book-summary',
+    icon: <ListChecks className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Tonnage Calculator',
@@ -72,3 +78,5 @@ export default function HomePage() {
     </AppLayout>
   );
 }
+
+    

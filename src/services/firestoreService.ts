@@ -32,9 +32,9 @@ export async function getRecentAldotForms(count: number = 20): Promise<Dashboard
       forms.push({
         id: doc.id,
         projectName: data.projectName || 'N/A',
-        date: data.date, // This is already a string from the form
+        date: data.date, 
         inspectorName: data.inspectorName || 'N/A',
-        createdAt: data.createdAt, // This will be a Firestore Timestamp
+        createdAt: data.createdAt, 
       });
     });
     return forms;
@@ -45,43 +45,46 @@ export async function getRecentAldotForms(count: number = 20): Promise<Dashboard
 }
 
 
-// --- Field Book Entries ---
-export async function saveFieldBookEntry(entryData: { rows: FieldBookRow[] }): Promise<string> {
+// --- Field Book Entries (Original and Summary) ---
+export async function saveFieldBookEntry(
+  entryData: { rows: FieldBookRow[] },
+  collectionName: "fieldBookEntries" | "fieldBookSummaryEntries" = "fieldBookEntries" // Default to original
+): Promise<string> {
   try {
-    // We only store non-empty rows. The id from FieldBookRow is client-side only.
     const rowsToSave = entryData.rows.filter(row => 
-        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
-    ).map(({ id, ...rest }) => rest); // Exclude client-side id
+        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
+    ).map(({ id, ...rest }) => rest); 
 
     if (rowsToSave.length === 0) {
         throw new Error("Cannot save an empty field book entry.");
     }
 
-    const docRef = await addDoc(collection(db, "fieldBookEntries"), {
-      rows: rowsToSave, // Store the array of row objects
+    const docRef = await addDoc(collection(db, collectionName), {
+      rows: rowsToSave,
       createdAt: serverTimestamp()
     });
-    console.log("Field Book Entry Document written with ID: ", docRef.id);
+    console.log(`Field Book Entry Document written to ${collectionName} with ID: `, docRef.id);
     return docRef.id;
   } catch (e) {
-    console.error("Error adding Field Book Entry document: ", e);
-    throw new Error("Failed to save Field Book Entry to Firestore.");
+    console.error(`Error adding Field Book Entry document to ${collectionName}: `, e);
+    throw new Error(`Failed to save Field Book Entry to Firestore collection ${collectionName}.`);
   }
 }
 
+// Fetches from the original fieldBookEntries collection for the dashboard
 export async function getRecentFieldBookEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
   try {
-    const entriesCollection = collection(db, "fieldBookEntries");
+    const entriesCollection = collection(db, "fieldBookEntries"); // Specific to original for now
     const q = query(entriesCollection, orderBy("createdAt", "desc"), limit(count));
     const querySnapshot = await getDocs(q);
     
     const entries: DashboardFieldBookEntry[] = [];
     querySnapshot.forEach((doc) => {
-      const data = doc.data() as FieldBookEntryDocument; // Cast to include 'rows'
+      const data = doc.data() as FieldBookEntryDocument;
       entries.push({
         id: doc.id,
-        createdAt: data.createdAt, // Firestore Timestamp
-        rows: data.rows || [], // Array of FieldBookRow (without client-side id)
+        createdAt: data.createdAt,
+        rows: data.rows || [], 
       });
     });
     return entries;
@@ -90,3 +93,17 @@ export async function getRecentFieldBookEntries(count: number = 20): Promise<Das
     throw new Error("Failed to fetch Field Book entries from Firestore.");
   }
 }
+
+// If you later want to fetch summary entries for a different dashboard/view:
+// export async function getRecentFieldBookSummaryEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
+//   try {
+//     const entriesCollection = collection(db, "fieldBookSummaryEntries");
+//     const q = query(entriesCollection, orderBy("createdAt", "desc"), limit(count));
+//     // ... similar logic as getRecentFieldBookEntries
+//   } catch (e) {
+//     console.error("Error fetching recent Field Book Summary entries: ", e);
+//     throw new Error("Failed to fetch Field Book Summary entries from Firestore.");
+//   }
+// }
+
+    
