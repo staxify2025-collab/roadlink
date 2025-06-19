@@ -5,9 +5,13 @@ import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit } from 'lucide-react';
+import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks } from 'lucide-react';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { getRecentAldotForms, getRecentFieldBookEntries } from '@/services/firestoreService';
+import { 
+    getRecentAldotForms, 
+    getRecentFieldBookEntries,
+    getRecentFieldBookSummaryEntries 
+} from '@/services/firestoreService';
 import type { DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -15,11 +19,9 @@ import { useToast } from '@/hooks/use-toast';
 const formatDateSafe = (timestamp: any): string => {
   if (!timestamp) return 'N/A';
   try {
-    // Check if it's a Firestore Timestamp object
     if (timestamp.toDate && typeof timestamp.toDate === 'function') {
       return format(timestamp.toDate(), 'MM/dd/yyyy hh:mm a');
     }
-    // Check if it's already a Date object or a string that can be parsed
     const date = new Date(timestamp);
     if (!isNaN(date.getTime())) {
       return format(date, 'MM/dd/yyyy hh:mm a');
@@ -31,14 +33,19 @@ const formatDateSafe = (timestamp: any): string => {
   }
 };
 
-
 export default function DashboardPage() {
   const [aldotForms, setAldotForms] = useState<DashboardAldotFormEntry[]>([]);
   const [fieldBookEntries, setFieldBookEntries] = useState<DashboardFieldBookEntry[]>([]);
+  const [fieldBookSummaryEntries, setFieldBookSummaryEntries] = useState<DashboardFieldBookEntry[]>([]);
+  
   const [loadingAldot, setLoadingAldot] = useState(true);
   const [loadingFieldBook, setLoadingFieldBook] = useState(true);
+  const [loadingFieldBookSummary, setLoadingFieldBookSummary] = useState(true);
+
   const [errorAldot, setErrorAldot] = useState<string | null>(null);
   const [errorFieldBook, setErrorFieldBook] = useState<string | null>(null);
+  const [errorFieldBookSummary, setErrorFieldBookSummary] = useState<string | null>(null);
+  
   const { toast } = useToast();
 
   useEffect(() => {
@@ -50,7 +57,7 @@ export default function DashboardPage() {
         setAldotForms(forms);
       } catch (err) {
         console.error("Error fetching ALDOT forms:", err);
-        setErrorAldot("Failed to load ALDOT BC-101 forms. Please check your connection or Firestore setup.");
+        setErrorAldot("Failed to load ALDOT BC-101 forms.");
         toast({ variant: "destructive", title: "Error", description: "Failed to load ALDOT BC-101 forms." });
       } finally {
         setLoadingAldot(false);
@@ -64,26 +71,65 @@ export default function DashboardPage() {
         const entries = await getRecentFieldBookEntries(20);
         setFieldBookEntries(entries);
       } catch (err) {
-        console.error("Error fetching Field Book entries:", err);
-        setErrorFieldBook("Failed to load Field Book entries. Please check your connection or Firestore setup.");
-        toast({ variant: "destructive", title: "Error", description: "Failed to load Field Book entries." });
+        console.error("Error fetching Standard Field Book entries:", err);
+        setErrorFieldBook("Failed to load Standard Field Book entries.");
+        toast({ variant: "destructive", title: "Error", description: "Failed to load Standard Field Book entries." });
       } finally {
         setLoadingFieldBook(false);
       }
     };
 
+    const fetchFieldBookSummaryData = async () => {
+      setLoadingFieldBookSummary(true);
+      setErrorFieldBookSummary(null);
+      try {
+        const entries = await getRecentFieldBookSummaryEntries(20);
+        setFieldBookSummaryEntries(entries);
+      } catch (err) {
+        console.error("Error fetching Field Book Summary entries:", err);
+        setErrorFieldBookSummary("Failed to load Field Book Summary entries.");
+        toast({ variant: "destructive", title: "Error", description: "Failed to load Field Book Summary entries." });
+      } finally {
+        setLoadingFieldBookSummary(false);
+      }
+    };
+
     fetchAldotData();
     fetchFieldBookData();
+    fetchFieldBookSummaryData();
   }, [toast]);
 
   const handleViewEntry = (type: string, id: string) => {
-    // In a real app, this would navigate to a detailed view of the entry
-    // For now, we'll just show a toast.
+    // For Phase 1, this just shows an alert.
+    // In Phase 2, this will navigate to an edit page: router.push(`/${type === 'ALDOT' ? 'aldot-bc-101' : type === 'FieldBookStd' ? 'field-book' : 'field-book-summary'}/edit/${id}`);
     toast({
-      title: "View Action",
-      description: `Viewing ${type} entry ID: ${id}. (Detail view not yet implemented).`,
+      title: "View Action (Placeholder)",
+      description: `Viewing ${type} entry ID: ${id}. Full view/edit functionality coming soon.`,
     });
     console.log(`Viewing ${type} entry: ${id}`);
+  };
+
+  const renderLoadingErrorState = (loading: boolean, error: string | null, dataLength: number, typeName: string) => {
+    if (loading) {
+      return (
+        <div className="flex items-center justify-center py-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="ml-2">Loading {typeName}...</p>
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="flex items-center justify-center py-4 text-destructive">
+          <AlertTriangle className="h-8 w-8 mr-2" />
+          <p>{error}</p>
+        </div>
+      );
+    }
+    if (dataLength === 0) {
+      return <p className="text-center text-muted-foreground py-4">No {typeName} found.</p>;
+    }
+    return null; // Data will be rendered by the table
   };
 
   return (
@@ -94,31 +140,17 @@ export default function DashboardPage() {
             <CardTitle className="text-2xl font-semibold flex items-center gap-2">
               <ClipboardEdit className="h-7 w-7 text-primary" /> Recent ALDOT BC-101 Forms
             </CardTitle>
-            <CardDescription>Showing the last 20 submitted ALDOT Construction Form BC-101 daily reports.</CardDescription>
+            <CardDescription>Showing the last 20 submitted ALDOT BC-101 daily reports.</CardDescription>
           </CardHeader>
           <CardContent>
-            {loadingAldot && (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="ml-2">Loading ALDOT forms...</p>
-              </div>
-            )}
-            {errorAldot && !loadingAldot && (
-              <div className="flex items-center justify-center py-4 text-destructive">
-                <AlertTriangle className="h-8 w-8 mr-2" />
-                <p>{errorAldot}</p>
-              </div>
-            )}
-            {!loadingAldot && !errorAldot && aldotForms.length === 0 && (
-              <p className="text-center text-muted-foreground py-4">No ALDOT BC-101 forms found.</p>
-            )}
-            {!loadingAldot && !errorAldot && aldotForms.length > 0 && (
+            {renderLoadingErrorState(loadingAldot, errorAldot, aldotForms.length, "ALDOT BC-101 forms") || (
               <ScrollArea className="w-full rounded-md border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
+                      <TableHead>Saved At</TableHead>
                       <TableHead>Project Name</TableHead>
+                      <TableHead>Form Date</TableHead>
                       <TableHead>Inspector</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -126,8 +158,9 @@ export default function DashboardPage() {
                   <TableBody>
                     {aldotForms.map((form) => (
                       <TableRow key={form.id}>
-                        <TableCell>{form.date}</TableCell>
+                        <TableCell>{formatDateSafe(form.createdAt)}</TableCell>
                         <TableCell>{form.projectName || 'N/A'}</TableCell>
+                        <TableCell>{form.date}</TableCell>
                         <TableCell>{form.inspectorName || 'N/A'}</TableCell>
                         <TableCell className="text-right">
                           <Button variant="outline" size="sm" onClick={() => handleViewEntry('ALDOT Form', form.id)}>
@@ -147,27 +180,12 @@ export default function DashboardPage() {
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-              <BookOpenText className="h-7 w-7 text-primary" /> Recent Field Book Entries
+              <BookOpenText className="h-7 w-7 text-primary" /> Recent Standard Field Book Entries
             </CardTitle>
-            <CardDescription>Showing the last 20 saved Field Book entries (snapshots of the entire table).</CardDescription>
+            <CardDescription>Showing the last 20 saved Standard Field Book entries.</CardDescription>
           </CardHeader>
           <CardContent>
-            {loadingFieldBook && (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="ml-2">Loading Field Book entries...</p>
-              </div>
-            )}
-            {errorFieldBook && !loadingFieldBook && (
-              <div className="flex items-center justify-center py-4 text-destructive">
-                <AlertTriangle className="h-8 w-8 mr-2" />
-                <p>{errorFieldBook}</p>
-              </div>
-            )}
-            {!loadingFieldBook && !errorFieldBook && fieldBookEntries.length === 0 && (
-              <p className="text-center text-muted-foreground py-4">No Field Book entries found.</p>
-            )}
-            {!loadingFieldBook && !errorFieldBook && fieldBookEntries.length > 0 && (
+            {renderLoadingErrorState(loadingFieldBook, errorFieldBook, fieldBookEntries.length, "Standard Field Book entries") || (
               <ScrollArea className="w-full rounded-md border">
                 <Table>
                   <TableHeader>
@@ -183,7 +201,7 @@ export default function DashboardPage() {
                         <TableCell>{formatDateSafe(entry.createdAt)}</TableCell>
                         <TableCell>{entry.rows ? entry.rows.length : 0}</TableCell>
                         <TableCell className="text-right">
-                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('Field Book', entry.id)}>
+                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('FieldBookStd', entry.id)}>
                             <Eye className="mr-1 h-4 w-4" /> View
                           </Button>
                         </TableCell>
@@ -196,6 +214,45 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-2xl font-semibold flex items-center gap-2">
+              <ListChecks className="h-7 w-7 text-primary" /> Recent 5-Ticket Summary Field Book Entries
+            </CardTitle>
+            <CardDescription>Showing the last 20 saved 5-Ticket Summary Field Book entries.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {renderLoadingErrorState(loadingFieldBookSummary, errorFieldBookSummary, fieldBookSummaryEntries.length, "5-Ticket Summary entries") || (
+              <ScrollArea className="w-full rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Saved At</TableHead>
+                      <TableHead>Total Rows</TableHead>
+                       <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {fieldBookSummaryEntries.map((entry) => (
+                      <TableRow key={entry.id}>
+                        <TableCell>{formatDateSafe(entry.createdAt)}</TableCell>
+                        <TableCell>{entry.rows ? entry.rows.length : 0}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('FieldBookSummary', entry.id)}>
+                            <Eye className="mr-1 h-4 w-4" /> View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            )}
+          </CardContent>
+        </Card>
+
       </div>
     </AppLayout>
   );

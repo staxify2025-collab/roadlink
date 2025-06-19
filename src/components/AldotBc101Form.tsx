@@ -9,13 +9,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Separator } from '@/components/ui/separator';
 import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { saveAldotForm } from '@/services/firestoreService';
+import { saveAldotForm } from '@/services/firestoreService'; // Removed updateAldotForm, getAldotFormById for now
 import type { AldotFormData } from '@/types/forms';
 
-const AldotBc101Form = () => {
+// Props might be extended later for edit mode
+interface AldotBc101FormProps {
+  initialData?: AldotFormData | null;
+  formId?: string | null; // To know if we are editing
+}
+
+const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, formId = null }) => {
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
-  const [formData, setFormData] = useState<AldotFormData>({
+  const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>({
     projectName: '',
     date: new Date().toISOString().split('T')[0],
     dayOfWeek: '',
@@ -49,8 +55,16 @@ const AldotBc101Form = () => {
   });
 
   useEffect(() => {
+    if (initialData) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { id, createdAt, updatedAt, ...dataToSet } = initialData;
+      setFormData(dataToSet);
+    }
+  }, [initialData]);
+
+  useEffect(() => {
     if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00');
+      const dateObj = new Date(formData.date + 'T00:00:00'); // Ensure correct date parsing for local timezone
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
     } else {
@@ -64,14 +78,15 @@ const AldotBc101Form = () => {
   };
 
   const handleDownload = () => {
-    const jsonData = JSON.stringify(formData, null, 2);
+    const dataToDownload = { ...formData, id: formId, createdAt: initialData?.createdAt, updatedAt: initialData?.updatedAt || new Date() };
+    const jsonData = JSON.stringify(dataToDownload, null, 2);
     const blob = new Blob([jsonData], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     const dateForFile = formData.date || new Date().toISOString().split('T')[0];
     const projectForFile = formData.projectName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || "form_bc101";
-    link.download = `aldot_bc101_${projectForFile}_${dateForFile}.json`;
+    link.download = `aldot_bc101_${projectForFile}_${dateForFile}${formId ? `_id-${formId}` : ''}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -86,32 +101,59 @@ const AldotBc101Form = () => {
     e.preventDefault();
     setIsSaving(true);
     try {
-      const savedFormId = await saveAldotForm(formData);
-      toast({
-        title: "Form Saved to Cloud",
-        description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
-      });
-      // Optionally, reset form or redirect here
+      if (formId && initialData) {
+        // await updateAldotForm(formId, formData); // Update logic for Phase 2
+        // toast({
+        //   title: "Form Updated",
+        //   description: `ALDOT BC-101 form (ID: ${formId}) updated successfully.`,
+        // });
+        console.log("Update logic to be implemented in Phase 2. Form ID:", formId, "Data:", formData);
+         toast({
+          title: "Save Action (Update Mode)",
+          description: `Update for form ID ${formId} not yet implemented. Saving as new for now.`,
+        });
+        // For now, allow saving as new even if formId exists, to test saving flow.
+        // This will change when update is implemented.
+        const savedFormId = await saveAldotForm(formData);
+        toast({
+            title: "Form Saved to Cloud (as new)",
+            description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
+        });
+
+      } else {
+        const savedFormId = await saveAldotForm(formData);
+        toast({
+          title: "Form Saved to Cloud",
+          description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
+        });
+        // Optionally, reset form or redirect here
+        // For a "create new" page, you might want to reset:
+        // setFormData({ ...initial state ... });
+      }
     } catch (error) {
-      console.error("Failed to save ALDOT form:", error);
+      console.error("Failed to save/update ALDOT form:", error);
       toast({
         variant: "destructive",
-        title: "Save Failed",
-        description: "Could not save ALDOT BC-101 form to the cloud. Please check console for details.",
+        title: formId ? "Update Failed" : "Save Failed",
+        description: `Could not ${formId ? 'update' : 'save'} ALDOT BC-101 form. Please check console.`,
       });
     } finally {
       setIsSaving(false);
     }
   };
+  
+  const cardTitle = formId ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
+  const buttonText = formId ? "Update Form BC-101" : "Save & Submit Form BC-101";
+
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-semibold flex items-center gap-2">
           <ClipboardEdit className="h-7 w-7 text-primary" />
-          ALDOT Construction Form BC-101
+          {cardTitle}
         </CardTitle>
-        <CardDescription>Daily Construction Report. Fill all applicable fields and save to cloud or download.</CardDescription>
+        <CardDescription>Fill all applicable fields. {formId ? "Update the form details below." : "Save to cloud or download."}</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-8">
@@ -184,23 +226,23 @@ const AldotBc101Form = () => {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="contractorSupt">Supt.</Label>
-                <Input id="contractorSupt" name="contractorSupt" type="number" value={formData.contractorSupt} onChange={handleInputChange} />
+                <Input id="contractorSupt" name="contractorSupt" type="number" value={formData.contractorSupt} onChange={handleInputChange} min="0" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorForeman">Foreman</Label>
-                <Input id="contractorForeman" name="contractorForeman" type="number" value={formData.contractorForeman} onChange={handleInputChange} />
+                <Input id="contractorForeman" name="contractorForeman" type="number" value={formData.contractorForeman} onChange={handleInputChange} min="0" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorOperators">Operators</Label>
-                <Input id="contractorOperators" name="contractorOperators" type="number" value={formData.contractorOperators} onChange={handleInputChange} />
+                <Input id="contractorOperators" name="contractorOperators" type="number" value={formData.contractorOperators} onChange={handleInputChange} min="0" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorSkilledLaborers">Skilled</Label>
-                <Input id="contractorSkilledLaborers" name="contractorSkilledLaborers" type="number" value={formData.contractorSkilledLaborers} onChange={handleInputChange} />
+                <Input id="contractorSkilledLaborers" name="contractorSkilledLaborers" type="number" value={formData.contractorSkilledLaborers} onChange={handleInputChange} min="0" />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="contractorUnskilledLaborers">Unskilled</Label>
-                <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} />
+                <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} min="0" />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
@@ -302,7 +344,7 @@ const AldotBc101Form = () => {
                 ) : (
                     <>
                         <Save className="mr-2 h-4 w-4" />
-                        Save & Submit Form BC-101
+                        {buttonText}
                     </>
                 )}
             </Button>

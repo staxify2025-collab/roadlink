@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, type ChangeEvent, type FC } from 'react';
+import { useState, type ChangeEvent, type FC, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -8,8 +8,8 @@ import { Button } from './ui/button';
 import { Download, RefreshCw, Save, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
-import { saveFieldBookEntry } from '@/services/firestoreService';
-import type { FieldBookRow } from '@/types/forms';
+import { saveFieldBookEntry } from '@/services/firestoreService'; // Removed update, get for now
+import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 
 const generateInitialRows = (count: number): FieldBookRow[] =>
   Array(count).fill(null).map((_, index) => ({
@@ -30,12 +30,12 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
 const dataColumns = [
   { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '', input: true },
   { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '', input: true },
-  { key: 'length', label: 'Length (ft)', type: 'number', placeholder: '', input: true },
-  { key: 'width', label: 'Width (ft)', type: 'number', placeholder: '', input: true },
-  { key: 'sy', label: 'SY', type: 'number', placeholder: '', input: true },
+  { key: 'length', label: 'Length (ft)', type: 'text', placeholder: '', input: true },
+  { key: 'width', label: 'Width (ft)', type: 'text', placeholder: '', input: true },
+  { key: 'sy', label: 'SY', type: 'text', placeholder: '', input: true },
   { key: 'ticket', label: 'TICKET #', type: 'text', placeholder: '', input: true },
-  { key: 'tons', label: 'TONS', type: 'number', placeholder: '', input: true },
-  { key: 'totalTons', label: 'TOTAL TONS', type: 'text', placeholder: '', input: true}, // Sum for the block, on 5th row
+  { key: 'tons', label: 'TONS', type: 'text', placeholder: '', input: true },
+  { key: 'totalTons', label: 'TOTAL TONS', type: 'text', placeholder: '', input: true },
   { key: 'lbs', label: 'LBS', type: 'text', placeholder: '', input: true },
   { key: 'rate', label: 'RATE (lbs/SY)', type: 'text', placeholder: '', input: true },
   { key: 'remarks', label: 'REMARKS', type: 'text', placeholder: '', input: true },
@@ -48,97 +48,93 @@ const parseStaToFeet = (sta: string): number => {
   return isNaN(num) ? NaN : num;
 };
 
+interface FieldBookTableSummaryProps {
+    initialData?: FieldBookEntryDocument | null;
+    formId?: string | null;
+    entryType?: 'summary'; // To ensure correct type handling
+}
 
-const FieldBookTableSummary: FC = () => {
+const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = null, formId = null }) => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
+   useEffect(() => {
+    if (initialData && initialData.rows) {
+      const mappedRows = initialData.rows.map((row, index) => ({
+        ...row,
+        id: index // Add client-side id
+      }));
+      setRows(mappedRows.length > 0 ? mappedRows : generateInitialRows(70));
+    }
+  }, [initialData]);
+
+
   const calculateIndividualRow = (row: FieldBookRow, triggerField?: keyof FieldBookRow): FieldBookRow => {
     const calculatedRow = { ...row };
+    let lengthNum = parseFloat(calculatedRow.length);
+    let syNum = parseFloat(calculatedRow.sy);
 
-    // Length calculation: Triggered by sta1/sta2 changes, or if length is empty but stations are valid.
-    // User can manually override 'length'.
-    if (['sta1', 'sta2'].includes(triggerField || '') || 
-        ((calculatedRow.sta1 || calculatedRow.sta2) && !calculatedRow.length && triggerField !=='length')) {
+    if (['sta1', 'sta2'].includes(triggerField || '') && calculatedRow.sta1 && calculatedRow.sta2) {
       const sta1Feet = parseStaToFeet(calculatedRow.sta1);
       const sta2Feet = parseStaToFeet(calculatedRow.sta2);
       if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
-        const lengthNum = Math.abs(sta2Feet - sta1Feet);
+        lengthNum = Math.abs(sta2Feet - sta1Feet);
         calculatedRow.length = lengthNum > 0 ? lengthNum.toFixed(2) : '';
-      } else if (!calculatedRow.length) { // Keep manual length if it exists and stations are incomplete
-        calculatedRow.length = '';
       }
     }
     
-    const lengthValue = parseFloat(calculatedRow.length); // Use current length (manual or calculated)
     const widthFeet = parseFloat(calculatedRow.width);
-
-    // SY calculation: Triggered by sta1/sta2/width/length changes, or if SY is empty but L/W are valid.
-    // User can manually override 'sy'.
-    if (['sta1', 'sta2', 'width', 'length'].includes(triggerField || '') ||
-        (lengthValue > 0 && widthFeet > 0 && !calculatedRow.sy && triggerField !=='sy')) {
-       if (!isNaN(lengthValue) && lengthValue > 0 && !isNaN(widthFeet) && widthFeet > 0) {
-        const syNum = (lengthValue * widthFeet) / 9;
-        calculatedRow.sy = syNum > 0 ? syNum.toFixed(2) : '';
-      } else if (!calculatedRow.sy) { // Keep manual SY if it exists and L/W are incomplete for calc
-        calculatedRow.sy = '';
-      }
+    if (['sta1', 'sta2', 'width', 'length'].includes(triggerField || '') && !isNaN(lengthNum) && !isNaN(widthFeet) && widthFeet > 0) {
+       if (triggerField !== 'sy') { // Don't recalculate SY if SY itself was the trigger (manual edit)
+            syNum = (lengthNum * widthFeet) / 9;
+            calculatedRow.sy = syNum > 0 ? syNum.toFixed(2) : '';
+       }
     }
     
-    // LBS and RATE calculations based on individual row's TONS and its current SY (manual or calculated)
-    const syValue = parseFloat(calculatedRow.sy); // current SY (could be manual)
-    const tonsValue = parseFloat(calculatedRow.tons); // current TONS (manual)
-
-    if (tonsValue > 0) { 
+    const tonsValue = parseFloat(calculatedRow.tons);
+    if (!isNaN(tonsValue) && tonsValue > 0) {
       const lbsNum = tonsValue * 2000;
       calculatedRow.lbs = lbsNum.toFixed(0);
-      if (syValue > 0) { 
-        const rateNum = lbsNum / syValue;
+      if (!isNaN(syNum) && syNum > 0) {
+        const rateNum = lbsNum / syNum;
         calculatedRow.rate = rateNum.toFixed(2);
       } else {
-        calculatedRow.rate = ''; 
+        calculatedRow.rate = '';
       }
-    } else { 
-      calculatedRow.lbs = ''; 
-      calculatedRow.rate = ''; 
+    } else {
+      calculatedRow.lbs = '';
+      calculatedRow.rate = '';
     }
-    
-    // totalTons is not calculated for an individual row, it's a summary concept.
     return calculatedRow;
   };
 
-
   const calculateAndUpdateBlockSummary = (currentRows: FieldBookRow[], blockStartIndex: number): FieldBookRow[] => {
-    const mutableRows = [...currentRows]; 
+    const mutableRows = [...currentRows];
     const blockEndIndex = Math.min(blockStartIndex + 4, mutableRows.length - 1);
     const summaryRowIndex = blockEndIndex;
-    
-    if (!mutableRows[summaryRowIndex]) return mutableRows; 
-    const summaryRow = { ...mutableRows[summaryRowIndex] }; // Operate on a copy
+
+    if (!mutableRows[summaryRowIndex]) return mutableRows;
+    const summaryRow = { ...mutableRows[summaryRowIndex] };
 
     if (mutableRows[blockStartIndex]) {
-      summaryRow.sta1 = mutableRows[blockStartIndex].sta1; // Contextual STA1
+      summaryRow.sta1 = mutableRows[blockStartIndex].sta1;
     } else {
       summaryRow.sta1 = '';
     }
-    
+
     let sumOfLengthsInBlock = 0;
     let sumOfSYInBlock = 0;
     let sumOfTonsInBlock = 0;
 
     for (let i = blockStartIndex; i <= blockEndIndex; i++) {
       if (mutableRows[i]) {
-        // Ensure each individual row's own calculations are up-to-date using its current values
-        // This is important if direct edits to length/sy were made on rows 1-4
-        mutableRows[i] = calculateIndividualRow({ ...mutableRows[i] }); 
-        
         sumOfLengthsInBlock += parseFloat(mutableRows[i].length || '0');
         sumOfSYInBlock += parseFloat(mutableRows[i].sy || '0');
-        sumOfTonsInBlock += parseFloat(mutableRows[i].tons || '0'); 
+        sumOfTonsInBlock += parseFloat(mutableRows[i].tons || '0');
       }
     }
-    
+
     summaryRow.length = sumOfLengthsInBlock > 0 ? sumOfLengthsInBlock.toFixed(2) : '';
     summaryRow.sy = sumOfSYInBlock > 0 ? sumOfSYInBlock.toFixed(2) : '';
     summaryRow.totalTons = sumOfTonsInBlock > 0 ? sumOfTonsInBlock.toFixed(2) : '';
@@ -146,40 +142,37 @@ const FieldBookTableSummary: FC = () => {
     if (sumOfTonsInBlock > 0) {
       const totalLbsForBlock = sumOfTonsInBlock * 2000;
       summaryRow.lbs = totalLbsForBlock.toFixed(0);
+      const totalSYNumForRate = parseFloat(summaryRow.sy);
+      if (!isNaN(totalSYNumForRate) && totalSYNumForRate > 0) {
+        const blockRate = totalLbsForBlock / totalSYNumForRate;
+        summaryRow.rate = blockRate.toFixed(2);
+      } else {
+        summaryRow.rate = '';
+      }
     } else {
       summaryRow.lbs = '';
-    }
-
-    const totalLbsNumForRate = parseFloat(summaryRow.lbs); // Use the just calculated summary lbs
-    const totalSYNumForRate = parseFloat(summaryRow.sy); // Use the summed block SY
-
-    if (!isNaN(totalLbsNumForRate) && totalLbsNumForRate > 0 && !isNaN(totalSYNumForRate) && totalSYNumForRate > 0) {
-      const blockRate = totalLbsNumForRate / totalSYNumForRate;
-      summaryRow.rate = blockRate.toFixed(2);
-    } else {
       summaryRow.rate = '';
     }
-        
-    mutableRows[summaryRowIndex] = summaryRow; // Put the updated summary row back
+    
+    mutableRows[summaryRowIndex] = summaryRow;
 
-    // Clear 'totalTons' for non-summary rows (rows 1-4 of the block)
     for (let i = blockStartIndex; i < summaryRowIndex; i++) {
-        if(mutableRows[i]) {
-            mutableRows[i] = { ...mutableRows[i], totalTons: '' }; 
-        }
+      if (mutableRows[i]) {
+        mutableRows[i] = { ...mutableRows[i], totalTons: '' };
+      }
     }
     return mutableRows;
   };
 
   const handleInputChange = (rowIndex: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
-      let newRows = prevRows.map(r => ({...r})); // Deep copy rows
+      let newRows = prevRows.map(r => ({ ...r }));
       if (!newRows[rowIndex]) return prevRows;
 
       const oldRow = { ...newRows[rowIndex] };
       const updatedRowPartial = { ...oldRow, [field]: value };
       
-      newRows[rowIndex] = calculateIndividualRow(updatedRowPartial, field); 
+      newRows[rowIndex] = calculateIndividualRow(updatedRowPartial, field);
 
       const blockStartIndex = Math.floor(rowIndex / 5) * 5;
       newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex);
@@ -190,16 +183,13 @@ const FieldBookTableSummary: FC = () => {
 
   const recalculateAllDataRows = () => {
     setRows(prevRows => {
-      let newRows = prevRows.map(r => ({...r}));
+      let newRows = prevRows.map(r => ({ ...r }));
       for (let i = 0; i < newRows.length; i++) {
-        // For rows that are not summary rows, ensure their totalTons is cleared.
-        if((i + 1) % 5 !== 0) {
-            newRows[i] = { ...calculateIndividualRow(newRows[i]), totalTons: '' };
-        } else {
-            newRows[i] = calculateIndividualRow(newRows[i]); // For summary row, individual calc first
+        newRows[i] = calculateIndividualRow(newRows[i]);
+        if ((i + 1) % 5 !== 0) {
+            newRows[i].totalTons = ''; 
         }
       }
-      // Then, calculate all block summaries
       for (let i = 0; i < newRows.length; i += 5) {
         newRows = calculateAndUpdateBlockSummary(newRows, i);
       }
@@ -211,23 +201,20 @@ const FieldBookTableSummary: FC = () => {
     });
   };
 
- const handleSaveToCloud = async () => {
+  const handleSaveToCloud = async () => {
     setIsSaving(true);
-    // Perform a final recalculation before saving to ensure data integrity
-    let newRows = rows.map(r => ({...r}));
-    for (let i = 0; i < newRows.length; i++) {
-        if((i + 1) % 5 !== 0) {
-            newRows[i] = { ...calculateIndividualRow(newRows[i]), totalTons: '' };
-        } else {
-            newRows[i] = calculateIndividualRow(newRows[i]);
+    let finalRowsToSave = rows.map(r => ({...r}));
+    for (let i = 0; i < finalRowsToSave.length; i++) {
+        finalRowsToSave[i] = calculateIndividualRow(finalRowsToSave[i]);
+         if ((i + 1) % 5 !== 0) {
+            finalRowsToSave[i].totalTons = ''; 
         }
     }
-    for (let i = 0; i < newRows.length; i += 5) {
-        newRows = calculateAndUpdateBlockSummary(newRows, i);
+    for (let i = 0; i < finalRowsToSave.length; i += 5) {
+        finalRowsToSave = calculateAndUpdateBlockSummary(finalRowsToSave, i);
     }
-    setRows(newRows); // Update state with freshly recalculated rows
-
-    const nonEmptyRows = newRows.filter(row =>
+    
+    const nonEmptyRows = finalRowsToSave.filter(row =>
       Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
     );
 
@@ -242,17 +229,37 @@ const FieldBookTableSummary: FC = () => {
     }
 
     try {
-      const entryId = await saveFieldBookEntry({ rows: nonEmptyRows }, "fieldBookSummaryEntries");
-      toast({
-        title: "Field Book Summary Saved",
-        description: `Entry ID: ${entryId} saved to cloud successfully.`,
-      });
+       if (formId && initialData) {
+        // await updateFieldBookEntry(formId, { rows: nonEmptyRows, entryType: 'summary' }, "fieldBookSummaryEntries");
+        // toast({
+        //   title: "Field Book Summary Updated",
+        //   description: `Entry ID: ${formId} updated successfully.`,
+        // });
+        console.log("Update logic for FieldBook (summary) to be implemented in Phase 2. Form ID:", formId);
+        toast({
+          title: "Save Action (Update Mode)",
+          description: `Update for Summary ID ${formId} not yet implemented. Saving as new for now.`,
+        });
+        // For now, save as new
+         await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'summary' }, "fieldBookSummaryEntries");
+         toast({
+          title: "Field Book Summary Saved (as new)",
+          description: `New summary entry saved to cloud successfully.`,
+        });
+
+      } else {
+        const entryId = await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'summary' }, "fieldBookSummaryEntries");
+        toast({
+          title: "Field Book Summary Saved",
+          description: `Entry ID: ${entryId} saved to cloud successfully.`,
+        });
+      }
     } catch (error) {
       console.error("Failed to save field book summary:", error);
       toast({
         variant: "destructive",
-        title: "Save Failed",
-        description: "Could not save field book summary to cloud. Check console for details.",
+        title: formId ? "Update Failed" : "Save Failed",
+        description: `Could not ${formId ? 'update' : 'save'} field book summary to cloud. Check console.`,
       });
     } finally {
       setIsSaving(false);
@@ -260,13 +267,11 @@ const FieldBookTableSummary: FC = () => {
   };
 
   const exportToCSV = () => {
-    // Perform a final recalculation before exporting
     let csvRows = rows.map(r => ({...r}));
     for (let i = 0; i < csvRows.length; i++) {
+        csvRows[i] = calculateIndividualRow(csvRows[i]);
         if((i + 1) % 5 !== 0) {
-            csvRows[i] = { ...calculateIndividualRow(csvRows[i]), totalTons: '' };
-        } else {
-            csvRows[i] = calculateIndividualRow(csvRows[i]);
+            csvRows[i].totalTons = '';
         }
     }
     for (let i = 0; i < csvRows.length; i += 5) {
@@ -290,10 +295,6 @@ const FieldBookTableSummary: FC = () => {
     const csvRowsData = dataRowsToExport.map((row) => {
         return dataColumns.map(col => {
             let cellValue = row[col.key as keyof FieldBookRow] || '';
-            // totalTons should only appear on summary rows (5th row of a block)
-            if (col.key === 'totalTons' && (row.id + 1) % 5 !== 0) { 
-                 cellValue = '';
-            }
             return `"${(cellValue).toString().replace(/"/g, '""')}"`;
         }).join(',');
     }).join('\n');
@@ -304,7 +305,7 @@ const FieldBookTableSummary: FC = () => {
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
       link.setAttribute('href', url);
-      link.setAttribute('download', 'field_book_5ticket_summary_export.csv');
+      link.setAttribute('download', `field_book_5ticket_summary_export${formId ? `_id-${formId}` : ''}.csv`);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -316,6 +317,9 @@ const FieldBookTableSummary: FC = () => {
       });
     }
   };
+  
+  const cardTitle = formId ? "Edit Field Book (5-Ticket Summary)" : "Field Book (5-Ticket Summary)";
+  const saveButtonText = formId ? "Update in Cloud" : "Save to Cloud";
 
 
   return (
@@ -323,9 +327,9 @@ const FieldBookTableSummary: FC = () => {
       <CardHeader>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex-grow">
-            <CardTitle className="text-2xl font-semibold">Field Book (5-Ticket Summary)</CardTitle>
+            <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
             <CardDescription>
-              Enter data. Calculations are automatic but can be overridden. Every 5th row summarizes the block.
+              Enter data. Every 5th row summarizes the block. All cells are editable.
             </CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
@@ -347,7 +351,7 @@ const FieldBookTableSummary: FC = () => {
               ) : (
                 <>
                   <Save className="mr-0 sm:mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Save to Cloud</span>
+                  <span className="hidden sm:inline">{saveButtonText}</span>
                    <span className="sm:hidden">Save</span>
                 </>
               )}
@@ -370,22 +374,15 @@ const FieldBookTableSummary: FC = () => {
               {rows.map((row, rowIndex) => {
                 const isSummaryRowInBlock = (rowIndex + 1) % 5 === 0;
                 const rowClass = isSummaryRowInBlock ? "bg-accent/20 hover:bg-accent/30" : "";
-                const isFirstRowInBlock = rowIndex % 5 === 0;
-
+                
                 return (
                   <TableRow key={row.id} className={rowClass}>
                     <TableCell className={`font-medium sticky left-0 z-10 ${isSummaryRowInBlock ? 'bg-accent/20' : 'bg-card'}`}>{rowIndex + 1}</TableCell>
                     {dataColumns.map((col) => {
                       let cellValue = row[col.key as keyof FieldBookRow];
                       let currentPlaceholder = col.placeholder || '';
-                      
-                      if (isFirstRowInBlock && col.key === 'sta1') currentPlaceholder = 'Start 5-truck segment';
-                      if (isSummaryRowInBlock && col.key === 'sta2') currentPlaceholder = 'End 5-truck segment';
-                      
-                      // totalTons is only shown on summary row
-                      if (col.key === 'totalTons' && !isSummaryRowInBlock) {
-                         cellValue = ''; 
-                      }
+                      if (rowIndex % 5 === 0 && col.key === 'sta1') currentPlaceholder = 'Start segment';
+                      if (isSummaryRowInBlock && col.key === 'sta2') currentPlaceholder = 'End segment';
                       
                       return (
                         <TableCell key={col.key} className="p-1">
@@ -416,5 +413,3 @@ const FieldBookTableSummary: FC = () => {
 };
 
 export default FieldBookTableSummary;
-    
-    

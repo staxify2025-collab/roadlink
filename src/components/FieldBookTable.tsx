@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, type ChangeEvent, type FC } from 'react';
+import { useState, type ChangeEvent, type FC, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -8,12 +8,12 @@ import { Button } from './ui/button';
 import { Download, RefreshCw, Save, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
-import { saveFieldBookEntry } from '@/services/firestoreService';
-import type { FieldBookRow } from '@/types/forms';
+import { saveFieldBookEntry } from '@/services/firestoreService'; // Removed updateFieldBookEntry, getFieldBookEntryById for now
+import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
   Array(count).fill(null).map((_, index) => ({
-    id: index, // This id is for client-side keying only, not for Firestore document id
+    id: index, 
     sta1: '',
     sta2: '',
     length: '',
@@ -35,7 +35,7 @@ const columns = [
   { key: 'sy', label: 'SY', input: false, type: 'text' },
   { key: 'ticket', label: 'TICKET #', input: true, type: 'text' },
   { key: 'tons', label: 'TONS', input: true, type: 'number' },
-  { key: 'totalTons', label: 'TOTAL TONS', input: true, type: 'number' }, // Kept as input
+  { key: 'totalTons', label: 'TOTAL TONS', input: true, type: 'number' },
   { key: 'lbs', label: 'LBS', input: false, type: 'text' },
   { key: 'rate', label: 'RATE (lbs/SY)', input: false, type: 'text' },
   { key: 'remarks', label: 'REMARKS', input: true, type: 'text' },
@@ -43,7 +43,7 @@ const columns = [
 
 const parseStaToFeet = (sta: string): number => {
   if (!sta || typeof sta !== 'string') return NaN;
-  const cleanedSta = sta.replace(/\s*\+\s*/, ''); // Handles "12+34" and "12 + 34"
+  const cleanedSta = sta.replace(/\s*\+\s*/, ''); 
   const num = parseFloat(cleanedSta);
   return isNaN(num) ? NaN : num;
 };
@@ -58,7 +58,7 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
 
   let lengthNum = NaN;
   if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
-    lengthNum = Math.abs(sta2Feet - sta1Feet); // Ensures positive length
+    lengthNum = Math.abs(sta2Feet - sta1Feet); 
     calculatedRow.length = lengthNum.toFixed(2);
   } else {
     calculatedRow.length = '';
@@ -89,16 +89,32 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
   return calculatedRow;
 };
 
-const FieldBookTable: FC = () => {
+interface FieldBookTableProps {
+    initialData?: FieldBookEntryDocument | null;
+    formId?: string | null;
+    entryType?: 'standard'; // To ensure correct type handling
+}
+
+const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = null }) => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (initialData && initialData.rows) {
+        const mappedRows = initialData.rows.map((row, index) => ({
+            ...row,
+            id: index // Add client-side id
+        }));
+      setRows(mappedRows.length > 0 ? mappedRows : generateInitialRows(70));
+    }
+  }, [initialData]);
+
 
   const handleInputChange = (index: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
     setRows(prevRows => {
       const newRows = [...prevRows];
       const currentRow = { ...newRows[index], [field]: value };
-      // Only recalculate if one of the trigger fields changes
       if (['sta1', 'sta2', 'width', 'tons'].includes(field)) {
         newRows[index] = calculateRowFields(currentRow);
       } else {
@@ -133,17 +149,36 @@ const FieldBookTable: FC = () => {
     }
 
     try {
-      const entryId = await saveFieldBookEntry({ rows: nonEmptyRows });
-      toast({
-        title: "Field Book Saved",
-        description: `Entry ID: ${entryId} saved to cloud successfully.`,
-      });
+      if (formId && initialData) {
+        // await updateFieldBookEntry(formId, { rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
+        // toast({
+        //   title: "Field Book Updated",
+        //   description: `Entry ID: ${formId} updated in cloud successfully.`,
+        // });
+        console.log("Update logic for FieldBook (standard) to be implemented in Phase 2. Form ID:", formId);
+        toast({
+          title: "Save Action (Update Mode)",
+          description: `Update for Field Book ID ${formId} not yet implemented. Saving as new for now.`,
+        });
+        // For now, allow saving as new. This will change.
+        await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
+         toast({
+          title: "Field Book Saved (as new)",
+          description: `New entry saved to cloud successfully.`,
+        });
+      } else {
+        const entryId = await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
+        toast({
+          title: "Field Book Saved",
+          description: `Entry ID: ${entryId} saved to cloud successfully.`,
+        });
+      }
     } catch (error) {
-      console.error("Failed to save field book:", error);
+      console.error("Failed to save/update field book:", error);
       toast({
         variant: "destructive",
-        title: "Save Failed",
-        description: "Could not save field book to cloud. Check console for details.",
+        title: formId ? "Update Failed" : "Save Failed",
+        description: `Could not ${formId ? 'update' : 'save'} field book to cloud. Check console.`,
       });
     } finally {
       setIsSaving(false);
@@ -175,7 +210,7 @@ const FieldBookTable: FC = () => {
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
       link.setAttribute('href', url);
-      link.setAttribute('download', 'field_book_export.csv');
+      link.setAttribute('download', `field_book_export${formId ? `_id-${formId}` : ''}.csv`);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -187,14 +222,17 @@ const FieldBookTable: FC = () => {
       });
     }
   };
+  
+  const cardTitle = formId ? "Edit Field Book Entry" : "Field Book";
+  const saveButtonText = formId ? "Update in Cloud" : "Save to Cloud";
 
   return (
     <Card className="shadow-lg">
       <CardHeader>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex-grow">
-            <CardTitle className="text-2xl font-semibold">Field Book</CardTitle>
-            <CardDescription>Enter field data. Calculations are automatic. Save to cloud or export CSV.</CardDescription>
+            <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
+            <CardDescription>Enter field data. Calculations are automatic. {formId ? "Update the entry." : "Save to cloud or export CSV."}</CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows" disabled={isSaving}>
@@ -215,7 +253,7 @@ const FieldBookTable: FC = () => {
               ) : (
                 <>
                   <Save className="mr-0 sm:mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Save to Cloud</span>
+                  <span className="hidden sm:inline">{saveButtonText}</span>
                   <span className="sm:hidden">Save</span>
                 </>
               )}
