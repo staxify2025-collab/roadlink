@@ -6,18 +6,17 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Calculator, Layers, Ruler } from 'lucide-react'; // Added Ruler, changed Waves to Layers
+import { Calculator, Layers, Ruler } from 'lucide-react';
 
 interface FormData {
   lengthFt: string; 
   widthFt: string;
-  thickness: string;
-  density: string;
+  densityLbsSY: string; // Changed from density (lbs/ft³) and removed thickness
 }
 
 interface ResultsData {
   tonnage: number;
-  lbsPerSY: number;
+  densityLbsSY: number; // This will be the input density
   areaSY: number;
 }
 
@@ -25,8 +24,7 @@ const TonnageCalculatorForm = () => {
   const [formData, setFormData] = useState<FormData>({
     lengthFt: '',
     widthFt: '',
-    thickness: '',
-    density: '145', // Default density for HMA in lbs/ft³
+    densityLbsSY: '220', // Default density in lbs/SY (e.g., for a 2-inch lift at 145 lbs/cf)
   });
   const [results, setResults] = useState<ResultsData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +41,13 @@ const TonnageCalculatorForm = () => {
 
     const lengthFt = parseFloat(formData.lengthFt);
     const widthFt = parseFloat(formData.widthFt);
-    const thicknessIn = parseFloat(formData.thickness);
-    const densityLbsCf = parseFloat(formData.density);
+    const densityLbsSY = parseFloat(formData.densityLbsSY);
 
-    if (isNaN(lengthFt) || isNaN(widthFt) || isNaN(thicknessIn) || isNaN(densityLbsCf)) {
+    if (isNaN(lengthFt) || isNaN(widthFt) || isNaN(densityLbsSY)) {
       setError('All input fields must be valid numbers.');
       return;
     }
-    if (lengthFt <= 0 || widthFt <= 0 || thicknessIn <= 0 || densityLbsCf <= 0) {
+    if (lengthFt <= 0 || widthFt <= 0 || densityLbsSY <= 0) {
       setError('All input values must be positive.');
       return;
     }
@@ -58,15 +55,10 @@ const TonnageCalculatorForm = () => {
     const areaSF = lengthFt * widthFt;
     const areaSY = areaSF / 9;
     
-    const thicknessFt = thicknessIn / 12; // Convert thickness to feet
-    const volumeCf = areaSF * thicknessFt; 
-    const weightLbs = volumeCf * densityLbsCf;
+    const weightLbs = areaSY * densityLbsSY;
     const calculatedTonnage = weightLbs / 2000; // Convert lbs to tons
 
-    const lbsPerSY = weightLbs / areaSY;
-    // Alternative calculation for lbsPerSY: (thicknessIn / 12) * densityLbsCf * 9
-
-    setResults({ tonnage: calculatedTonnage, lbsPerSY, areaSY });
+    setResults({ tonnage: calculatedTonnage, densityLbsSY: densityLbsSY, areaSY });
   };
 
   return (
@@ -76,7 +68,7 @@ const TonnageCalculatorForm = () => {
           <Calculator className="h-6 w-6 text-primary" />
           Asphalt Tonnage Calculator
         </CardTitle>
-        <CardDescription>Calculate asphalt tonnage and Lbs/SY based on length, width, and thickness.</CardDescription>
+        <CardDescription>Calculate asphalt tonnage based on area and target pounds per square yard.</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-6">
@@ -97,12 +89,8 @@ const TonnageCalculatorForm = () => {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="thickness">Thickness (inches)</Label>
-            <Input id="thickness" name="thickness" type="number" value={formData.thickness} onChange={handleInputChange} placeholder="e.g., 2" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="density">Asphalt Density (lbs/ft³)</Label>
-            <Input id="density" name="density" type="number" value={formData.density} onChange={handleInputChange} placeholder="e.g., 145" required />
+            <Label htmlFor="densityLbsSY">Asphalt Rate (lbs/SY)</Label>
+            <Input id="densityLbsSY" name="densityLbsSY" type="number" value={formData.densityLbsSY} onChange={handleInputChange} placeholder="e.g., 220" required />
           </div>
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
@@ -118,16 +106,16 @@ const TonnageCalculatorForm = () => {
               </Alert>
               <Alert variant="default" className="bg-primary/10 border-primary">
                 <Calculator className="h-5 w-5 text-primary" />
-                <AlertTitle className="font-semibold text-primary">Total Tonnage</AlertTitle>
+                <AlertTitle className="font-semibold text-primary">Total Tonnage Needed</AlertTitle>
                 <AlertDescription className="text-lg font-bold text-primary">
                   {results.tonnage.toFixed(2)} tons
                 </AlertDescription>
               </Alert>
               <Alert variant="default" className="bg-secondary/10 border-secondary">
                 <Layers className="h-5 w-5 text-secondary" />
-                <AlertTitle className="font-semibold text-secondary">Lbs per Square Yard</AlertTitle>
+                <AlertTitle className="font-semibold text-secondary">Target Rate</AlertTitle>
                 <AlertDescription className="text-lg font-bold text-secondary">
-                  {results.lbsPerSY.toFixed(2)} lbs/SY
+                  {results.densityLbsSY.toFixed(2)} lbs/SY
                 </AlertDescription>
               </Alert>
             </div>
