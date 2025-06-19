@@ -5,10 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2 } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
-import { saveFieldBookEntry } from '@/services/firestoreService'; // Removed updateFieldBookEntry, getFieldBookEntryById for now
+import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
@@ -92,7 +92,7 @@ const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
 interface FieldBookTableProps {
     initialData?: FieldBookEntryDocument | null;
     formId?: string | null;
-    entryType?: 'standard'; // To ensure correct type handling
+    entryType?: 'standard'; 
 }
 
 const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = null }) => {
@@ -101,14 +101,17 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
   const { toast } = useToast();
 
   useEffect(() => {
-    if (initialData && initialData.rows) {
+    if (initialData && initialData.rows && formId) {
         const mappedRows = initialData.rows.map((row, index) => ({
+            ...generateInitialRows(1)[0], // Start with default structure for safety
             ...row,
-            id: index // Add client-side id
+            id: index 
         }));
       setRows(mappedRows.length > 0 ? mappedRows : generateInitialRows(70));
+    } else {
+      setRows(generateInitialRows(70));
     }
-  }, [initialData]);
+  }, [initialData, formId]);
 
 
   const handleInputChange = (index: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
@@ -134,11 +137,11 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
 
   const handleSaveToCloud = async () => {
     setIsSaving(true);
-    const nonEmptyRows = rows.filter(row => 
+    const nonEmptyRowsData = rows.filter(row => 
         Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
-    );
+    ).map(({id, ...rest}) => rest); // Remove client-side id before saving
 
-    if (nonEmptyRows.length === 0) {
+    if (nonEmptyRowsData.length === 0) {
         toast({
             variant: "destructive",
             title: "No Data",
@@ -150,27 +153,16 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
 
     try {
       if (formId && initialData) {
-        // await updateFieldBookEntry(formId, { rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
-        // toast({
-        //   title: "Field Book Updated",
-        //   description: `Entry ID: ${formId} updated in cloud successfully.`,
-        // });
-        console.log("Update logic for FieldBook (standard) to be implemented in Phase 2. Form ID:", formId);
+        await updateFieldBookEntry(formId, { rows: nonEmptyRowsData, entryType: 'standard' }, "fieldBookEntries");
         toast({
-          title: "Save Action (Update Mode)",
-          description: `Update for Field Book ID ${formId} not yet implemented. Saving as new for now.`,
-        });
-        // For now, allow saving as new. This will change.
-        await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
-         toast({
-          title: "Field Book Saved (as new)",
-          description: `New entry saved to cloud successfully.`,
+          title: "Field Book Updated",
+          description: `Entry ID: ${formId} updated in cloud successfully.`,
         });
       } else {
-        const entryId = await saveFieldBookEntry({ rows: nonEmptyRows, entryType: 'standard' }, "fieldBookEntries");
+        const entryId = await saveFieldBookEntry({ rows: nonEmptyRowsData, entryType: 'standard' }, "fieldBookEntries");
         toast({
           title: "Field Book Saved",
-          description: `Entry ID: ${entryId} saved to cloud successfully.`,
+          description: `New entry (ID: ${entryId}) saved to cloud successfully.`,
         });
       }
     } catch (error) {
@@ -223,8 +215,12 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
     }
   };
   
-  const cardTitle = formId ? "Edit Field Book Entry" : "Field Book";
-  const saveButtonText = formId ? "Update in Cloud" : "Save to Cloud";
+  const isEditMode = !!(formId && initialData);
+  const cardTitle = isEditMode ? "Edit Field Book Entry" : "Field Book";
+  const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. Calculations are automatic. Save to cloud or export CSV.";
+  const saveButtonText = isEditMode ? "Update in Cloud" : "Save to Cloud";
+  const saveButtonIcon = isEditMode ? <Edit className="mr-0 sm:mr-2 h-4 w-4" /> : <Save className="mr-0 sm:mr-2 h-4 w-4" />;
+
 
   return (
     <Card className="shadow-lg">
@@ -232,7 +228,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
-            <CardDescription>Enter field data. Calculations are automatic. {formId ? "Update the entry." : "Save to cloud or export CSV."}</CardDescription>
+            <CardDescription>{cardDescription}</CardDescription>
           </div>
           <div className="flex gap-2 flex-wrap">
             <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows" disabled={isSaving}>
@@ -252,9 +248,9 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
                 </>
               ) : (
                 <>
-                  <Save className="mr-0 sm:mr-2 h-4 w-4" />
+                  {saveButtonIcon}
                   <span className="hidden sm:inline">{saveButtonText}</span>
-                  <span className="sm:hidden">Save</span>
+                  <span className="sm:hidden">{isEditMode ? "Update" : "Save"}</span>
                 </>
               )}
             </Button>
@@ -304,3 +300,5 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
 };
 
 export default FieldBookTable;
+
+    

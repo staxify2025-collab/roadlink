@@ -4,6 +4,18 @@ import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
 
+// Helper to convert Timestamps to Dates for form population if needed, though usually forms take strings/numbers
+// For now, forms handle Timestamps by just taking other fields. If Date objects were needed for date pickers from Firestore data:
+// const convertTimestamps = (data: any) => {
+//   const newData = { ...data };
+//   for (const key in newData) {
+//     if (newData[key] instanceof Timestamp) {
+//       newData[key] = newData[key].toDate();
+//     }
+//   }
+//   return newData;
+// };
+
 
 // --- ALDOT BC-101 Form ---
 export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
@@ -40,7 +52,13 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docRef = doc(db, "aldotForms", id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as AldotFormData;
+            const data = docSnap.data();
+            // Ensure date field remains string as expected by the form
+            return { 
+                id: docSnap.id, 
+                ...data,
+                // Timestamps are fine as they are, form extracts what it needs
+            } as AldotFormData;
         } else {
             console.log("No such ALDOT form document!");
             return null;
@@ -54,7 +72,7 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
 export async function getRecentAldotForms(count: number = 20): Promise<DashboardAldotFormEntry[]> {
   try {
     const formsCollection = collection(db, "aldotForms");
-    const q = query(formsCollection, orderBy("updatedAt", "desc"), limit(count)); // Order by updatedAt
+    const q = query(formsCollection, orderBy("updatedAt", "desc"), limit(count));
     const querySnapshot = await getDocs(q);
     
     const forms: DashboardAldotFormEntry[] = [];
@@ -65,7 +83,8 @@ export async function getRecentAldotForms(count: number = 20): Promise<Dashboard
         projectName: data.projectName || 'N/A',
         date: data.date, 
         inspectorName: data.inspectorName || 'N/A',
-        createdAt: data.createdAt, // Keep createdAt for "created" info
+        createdAt: data.createdAt,
+        updatedAt: data.updatedAt,
       });
     });
     return forms;
@@ -88,20 +107,17 @@ export async function deleteAldotForm(id: string): Promise<void> {
 
 // --- Field Book Entries (Original and Summary) ---
 export async function saveFieldBookEntry(
-  entryData: { rows: FieldBookRow[], entryType: 'standard' | 'summary' },
+  entryData: { rows: Omit<FieldBookRow, 'id'>[], entryType: 'standard' | 'summary' }, // Omit client-side id from rows
   collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"
 ): Promise<string> {
   try {
-    const rowsToSave = entryData.rows.filter(row => 
-        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
-    ).map(({ id, ...rest }) => rest); 
-
-    if (rowsToSave.length === 0) {
+    // Rows are already pre-processed (non-empty, id omitted) by the calling component
+    if (entryData.rows.length === 0) {
         throw new Error("Cannot save an empty field book entry.");
     }
 
     const docRef = await addDoc(collection(db, collectionName), {
-      rows: rowsToSave,
+      rows: entryData.rows, // Save rows without client-side id
       entryType: entryData.entryType,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
@@ -116,21 +132,18 @@ export async function saveFieldBookEntry(
 
 export async function updateFieldBookEntry(
   id: string,
-  entryData: { rows: FieldBookRow[], entryType: 'standard' | 'summary' },
+  entryData: { rows: Omit<FieldBookRow, 'id'>[], entryType: 'standard' | 'summary' }, // Omit client-side id from rows
   collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"
 ): Promise<void> {
   try {
-    const rowsToSave = entryData.rows.filter(row => 
-        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
-    ).map(({ id, ...rest }) => rest);
-
-    if (rowsToSave.length === 0) {
+    // Rows are already pre-processed by the calling component
+    if (entryData.rows.length === 0) {
         throw new Error("Cannot update with an empty field book entry.");
     }
     const entryDocRef = doc(db, collectionName, id);
     await updateDoc(entryDocRef, {
-        rows: rowsToSave,
-        entryType: entryData.entryType,
+        rows: entryData.rows, // Save rows without client-side id
+        entryType: entryData.entryType, // Though entryType typically doesn't change
         updatedAt: serverTimestamp()
     });
     console.log(`Field Book Entry document in ${collectionName} updated with ID: `, id);
@@ -145,7 +158,14 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
         const docRef = doc(db, collectionName, id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as FieldBookEntryDocument;
+            const data = docSnap.data();
+             return { 
+                id: docSnap.id, 
+                rows: data.rows || [], // Ensure rows is always an array
+                createdAt: data.createdAt,
+                updatedAt: data.updatedAt,
+                entryType: data.entryType,
+            } as FieldBookEntryDocument;
         } else {
             console.log(`No such Field Book document in ${collectionName}!`);
             return null;
@@ -159,7 +179,7 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
 export async function getRecentFieldBookEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
   try {
     const entriesCollection = collection(db, "fieldBookEntries"); 
-    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count)); // Order by updatedAt
+    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count));
     const querySnapshot = await getDocs(q);
     
     const entries: DashboardFieldBookEntry[] = [];
@@ -167,7 +187,8 @@ export async function getRecentFieldBookEntries(count: number = 20): Promise<Das
       const data = doc.data() as FieldBookEntryDocument;
       entries.push({
         id: doc.id,
-        createdAt: data.createdAt, // Keep createdAt for "created" info
+        createdAt: data.createdAt, 
+        updatedAt: data.updatedAt,
         rows: data.rows || [], 
         entryType: 'standard',
       });
@@ -182,7 +203,7 @@ export async function getRecentFieldBookEntries(count: number = 20): Promise<Das
 export async function getRecentFieldBookSummaryEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
   try {
     const entriesCollection = collection(db, "fieldBookSummaryEntries");
-    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count)); // Order by updatedAt
+    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count));
     const querySnapshot = await getDocs(q);
     
     const entries: DashboardFieldBookEntry[] = [];
@@ -190,7 +211,8 @@ export async function getRecentFieldBookSummaryEntries(count: number = 20): Prom
       const data = doc.data() as FieldBookEntryDocument;
       entries.push({
         id: doc.id,
-        createdAt: data.createdAt, // Keep createdAt for "created" info
+        createdAt: data.createdAt, 
+        updatedAt: data.updatedAt,
         rows: data.rows || [],
         entryType: 'summary',
       });
@@ -211,3 +233,5 @@ export async function deleteFieldBookEntry(id: string, collectionName: "fieldBoo
         throw new Error(`Failed to delete Field Book entry from Firestore collection ${collectionName}.`);
     }
 }
+
+    

@@ -7,64 +7,67 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2 } from 'lucide-react';
+import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { saveAldotForm } from '@/services/firestoreService'; // Removed updateAldotForm, getAldotFormById for now
+import { saveAldotForm, updateAldotForm } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
 
-// Props might be extended later for edit mode
 interface AldotBc101FormProps {
   initialData?: AldotFormData | null;
-  formId?: string | null; // To know if we are editing
+  formId?: string | null; 
 }
+
+const defaultFormData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'> = {
+  projectName: '',
+  date: new Date().toISOString().split('T')[0],
+  dayOfWeek: '',
+  weather: '',
+  tempHigh: '',
+  tempLow: '',
+  workDayNumber: '',
+  timeWorkStarted: '',
+  timeWorkEnded: '',
+  totalHoursWorked: '',
+  contractor: '',
+  contractorSupt: '',
+  contractorForeman: '',
+  contractorOperators: '',
+  contractorSkilledLaborers: '',
+  contractorUnskilledLaborers: '',
+  engineeringPersonnel: '',
+  eiHours: '',
+  eiVehicleHours: '',
+  workPerformed: '',
+  equipment: '',
+  materialsReceived: '',
+  totalTonnage: '',
+  totalSquareYardage: '',
+  avgRate: '',
+  tackGallons: '',
+  tempStripeBroken: '',
+  tempStripeSolid: '',
+  delays: '',
+  inspectorName: '',
+};
 
 const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, formId = null }) => {
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
-  const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>({
-    projectName: '',
-    date: new Date().toISOString().split('T')[0],
-    dayOfWeek: '',
-    weather: '',
-    tempHigh: '',
-    tempLow: '',
-    workDayNumber: '',
-    timeWorkStarted: '',
-    timeWorkEnded: '',
-    totalHoursWorked: '',
-    contractor: '',
-    contractorSupt: '',
-    contractorForeman: '',
-    contractorOperators: '',
-    contractorSkilledLaborers: '',
-    contractorUnskilledLaborers: '',
-    engineeringPersonnel: '',
-    eiHours: '',
-    eiVehicleHours: '',
-    workPerformed: '',
-    equipment: '',
-    materialsReceived: '',
-    totalTonnage: '',
-    totalSquareYardage: '',
-    avgRate: '',
-    tackGallons: '',
-    tempStripeBroken: '',
-    tempStripeSolid: '',
-    delays: '',
-    inspectorName: '',
-  });
+  const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>(defaultFormData);
 
   useEffect(() => {
-    if (initialData) {
+    if (initialData && formId) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, createdAt, updatedAt, ...dataToSet } = initialData;
       setFormData(dataToSet);
+    } else {
+      setFormData(defaultFormData); // Reset to default if no initialData (e.g. navigating from edit to new)
     }
-  }, [initialData]);
+  }, [initialData, formId]);
 
   useEffect(() => {
     if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00'); // Ensure correct date parsing for local timezone
+      const dateObj = new Date(formData.date + 'T00:00:00'); 
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
     } else {
@@ -102,33 +105,19 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     setIsSaving(true);
     try {
       if (formId && initialData) {
-        // await updateAldotForm(formId, formData); // Update logic for Phase 2
-        // toast({
-        //   title: "Form Updated",
-        //   description: `ALDOT BC-101 form (ID: ${formId}) updated successfully.`,
-        // });
-        console.log("Update logic to be implemented in Phase 2. Form ID:", formId, "Data:", formData);
-         toast({
-          title: "Save Action (Update Mode)",
-          description: `Update for form ID ${formId} not yet implemented. Saving as new for now.`,
-        });
-        // For now, allow saving as new even if formId exists, to test saving flow.
-        // This will change when update is implemented.
-        const savedFormId = await saveAldotForm(formData);
+        await updateAldotForm(formId, formData); 
         toast({
-            title: "Form Saved to Cloud (as new)",
-            description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
+          title: "Form Updated",
+          description: `ALDOT BC-101 form (ID: ${formId}) updated successfully.`,
         });
-
       } else {
         const savedFormId = await saveAldotForm(formData);
         toast({
           title: "Form Saved to Cloud",
           description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
         });
-        // Optionally, reset form or redirect here
-        // For a "create new" page, you might want to reset:
-        // setFormData({ ...initial state ... });
+        // Optionally, reset form or redirect here. For a "create new" page:
+        // setFormData(defaultFormData); 
       }
     } catch (error) {
       console.error("Failed to save/update ALDOT form:", error);
@@ -142,8 +131,10 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     }
   };
   
-  const cardTitle = formId ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
-  const buttonText = formId ? "Update Form BC-101" : "Save & Submit Form BC-101";
+  const isEditMode = !!(formId && initialData);
+  const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
+  const buttonText = isEditMode ? "Update Form BC-101" : "Save Form BC-101";
+  const buttonIcon = isEditMode ? <Edit className="mr-2 h-4 w-4" /> : <Save className="mr-2 h-4 w-4" />;
 
 
   return (
@@ -153,7 +144,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           <ClipboardEdit className="h-7 w-7 text-primary" />
           {cardTitle}
         </CardTitle>
-        <CardDescription>Fill all applicable fields. {formId ? "Update the form details below." : "Save to cloud or download."}</CardDescription>
+        <CardDescription>{isEditMode ? `Editing form ID: ${formId}. Update the details below.` : "Fill all applicable fields. Save to cloud or download."}</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-8">
@@ -343,7 +334,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
                     </>
                 ) : (
                     <>
-                        <Save className="mr-2 h-4 w-4" />
+                        {buttonIcon}
                         {buttonText}
                     </>
                 )}
@@ -355,3 +346,5 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
+
+    

@@ -5,7 +5,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks } from 'lucide-react';
+import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit } from 'lucide-react';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { 
     getRecentAldotForms, 
@@ -15,6 +15,7 @@ import {
 import type { DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 const formatDateSafe = (timestamp: any): string => {
   if (!timestamp) return 'N/A';
@@ -47,6 +48,7 @@ export default function DashboardPage() {
   const [errorFieldBookSummary, setErrorFieldBookSummary] = useState<string | null>(null);
   
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     const fetchAldotData = async () => {
@@ -99,14 +101,27 @@ export default function DashboardPage() {
     fetchFieldBookSummaryData();
   }, [toast]);
 
-  const handleViewEntry = (type: string, id: string) => {
-    // For Phase 1, this just shows an alert.
-    // In Phase 2, this will navigate to an edit page: router.push(`/${type === 'ALDOT' ? 'aldot-bc-101' : type === 'FieldBookStd' ? 'field-book' : 'field-book-summary'}/edit/${id}`);
-    toast({
-      title: "View Action (Placeholder)",
-      description: `Viewing ${type} entry ID: ${id}. Full view/edit functionality coming soon.`,
-    });
-    console.log(`Viewing ${type} entry: ${id}`);
+  const handleViewEntry = (type: 'ALDOT' | 'FieldBookStd' | 'FieldBookSummary', id: string) => {
+    let path = '';
+    switch (type) {
+      case 'ALDOT':
+        path = `/aldot-bc-101/edit/${id}`;
+        break;
+      case 'FieldBookStd':
+        path = `/field-book/edit/${id}`;
+        break;
+      case 'FieldBookSummary':
+        path = `/field-book-summary/edit/${id}`;
+        break;
+      default:
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Unknown entry type for viewing/editing.",
+        });
+        return;
+    }
+    router.push(path);
   };
 
   const renderLoadingErrorState = (loading: boolean, error: string | null, dataLength: number, typeName: string) => {
@@ -129,7 +144,7 @@ export default function DashboardPage() {
     if (dataLength === 0) {
       return <p className="text-center text-muted-foreground py-4">No {typeName} found.</p>;
     }
-    return null; // Data will be rendered by the table
+    return null; 
   };
 
   return (
@@ -158,13 +173,13 @@ export default function DashboardPage() {
                   <TableBody>
                     {aldotForms.map((form) => (
                       <TableRow key={form.id}>
-                        <TableCell>{formatDateSafe(form.createdAt)}</TableCell>
+                        <TableCell>{formatDateSafe(form.updatedAt || form.createdAt)}</TableCell>
                         <TableCell>{form.projectName || 'N/A'}</TableCell>
                         <TableCell>{form.date}</TableCell>
                         <TableCell>{form.inspectorName || 'N/A'}</TableCell>
                         <TableCell className="text-right">
-                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('ALDOT Form', form.id)}>
-                            <Eye className="mr-1 h-4 w-4" /> View
+                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('ALDOT', form.id)}>
+                            <Edit className="mr-1 h-4 w-4" /> View/Edit
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -198,11 +213,11 @@ export default function DashboardPage() {
                   <TableBody>
                     {fieldBookEntries.map((entry) => (
                       <TableRow key={entry.id}>
-                        <TableCell>{formatDateSafe(entry.createdAt)}</TableCell>
+                        <TableCell>{formatDateSafe(entry.updatedAt || entry.createdAt)}</TableCell>
                         <TableCell>{entry.rows ? entry.rows.length : 0}</TableCell>
                         <TableCell className="text-right">
                           <Button variant="outline" size="sm" onClick={() => handleViewEntry('FieldBookStd', entry.id)}>
-                            <Eye className="mr-1 h-4 w-4" /> View
+                            <Edit className="mr-1 h-4 w-4" /> View/Edit
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -236,11 +251,11 @@ export default function DashboardPage() {
                   <TableBody>
                     {fieldBookSummaryEntries.map((entry) => (
                       <TableRow key={entry.id}>
-                        <TableCell>{formatDateSafe(entry.createdAt)}</TableCell>
+                        <TableCell>{formatDateSafe(entry.updatedAt || entry.createdAt)}</TableCell>
                         <TableCell>{entry.rows ? entry.rows.length : 0}</TableCell>
                         <TableCell className="text-right">
                           <Button variant="outline" size="sm" onClick={() => handleViewEntry('FieldBookSummary', entry.id)}>
-                            <Eye className="mr-1 h-4 w-4" /> View
+                            <Edit className="mr-1 h-4 w-4" /> View/Edit
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -257,3 +272,5 @@ export default function DashboardPage() {
     </AppLayout>
   );
 }
+
+    

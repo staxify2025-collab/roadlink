@@ -12,26 +12,30 @@ export interface FieldBookRow {
   sy: string;
   ticket: string;
   tons: string;
-  totalTons: string; // Only populated on summary row for 5-ticket summary
+  totalTons: string; 
   lbs: string;
   rate: string;
   remarks: string;
 }
 
 // Represents a Field Book document stored in Firestore (for both standard and summary)
-export interface FieldBookEntryDocument {
-  id?: string; // Firestore document ID, added when fetching
-  rows: Omit<FieldBookRow, 'id'>[]; // Array of row data, client-side id is omitted
+// Rows stored in Firestore should not have the client-side 'id'
+export interface FieldBookEntryData {
+  rows: Omit<FieldBookRow, 'id'>[];
   createdAt: Timestamp | Date;
   updatedAt?: Timestamp | Date | null;
-  entryType: 'standard' | 'summary'; // To distinguish if needed, though separate collections also do this
+  entryType: 'standard' | 'summary';
 }
+export interface FieldBookEntryDocument extends FieldBookEntryData {
+  id: string; // Firestore document ID, added when fetching
+}
+
 
 // For AldotBc101Form.tsx
 export interface AldotFormData {
   id?: string; // Firestore document ID, added when fetching
   projectName: string;
-  date: string; // Stored as string as input by user
+  date: string; 
   dayOfWeek: string;
   weather: string;
   tempHigh: string;
@@ -52,15 +56,15 @@ export interface AldotFormData {
   workPerformed: string;
   equipment: string;
   materialsReceived: string;
-  totalTonnage: string; // As input by user on form
-  totalSquareYardage: string; // As input by user on form
-  avgRate: string; // As input by user on form
+  totalTonnage: string; 
+  totalSquareYardage: string; 
+  avgRate: string; 
   tackGallons: string;
   tempStripeBroken: string;
   tempStripeSolid: string;
   delays: string;
   inspectorName: string;
-  createdAt?: Timestamp | Date; // Firestore Timestamp
+  createdAt?: Timestamp | Date; 
   updatedAt?: Timestamp | Date | null;
 }
 
@@ -71,12 +75,16 @@ export interface DashboardAldotFormEntry {
   date: string; 
   inspectorName: string;
   createdAt: Timestamp | Date; 
+  updatedAt?: Timestamp | Date | null;
 }
 
 // For Dashboard - Field Book Entries List (Standard & Summary)
 export interface DashboardFieldBookEntry {
   id: string;
   createdAt: Timestamp | Date; 
+  updatedAt?: Timestamp | Date | null;
   rows: Omit<FieldBookRow, 'id'>[]; 
   entryType: 'standard' | 'summary';
 }
+
+    
