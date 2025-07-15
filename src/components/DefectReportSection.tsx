@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, type ChangeEvent, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
@@ -127,7 +128,11 @@ export default function DefectReportSection({ initialData = null, formId = null 
             } catch (err) {
                 console.error("Could not generate thumbnail for", file.name, err);
             }
+        } else if (newAttachment.type === 'image') {
+          // Immediately trigger AI analysis for newly uploaded images
+          handleAiAnalyze(newAttachment);
         }
+
         setAttachments(prev => [...prev, newAttachment]);
         uploadFile(newAttachment.id, file);
      }
@@ -347,14 +352,17 @@ export default function DefectReportSection({ initialData = null, formId = null 
                     </Button>
                     <Input id="file-upload" type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
                 </div>
-                {isRecording && (
+                
+                {/* Video element is now always rendered but hidden unless recording */}
+                <div className={!isRecording ? 'hidden' : ''}>
                     <div className="p-4 border-dashed border-red-500 border-2 rounded-lg">
-                        <video ref={videoRef} className="w-full rounded-md" autoPlay playsInline />
+                        <video ref={videoRef} className="w-full rounded-md" autoPlay playsInline muted playsInline />
                         <Button onClick={stopRecording} variant="destructive" className="w-full mt-2">
                             <X className="mr-2 h-4 w-4"/> Stop Recording
                         </Button>
                     </div>
-                )}
+                </div>
+
                 <div className="space-y-4">
                     {attachments.map(att => (
                         <div key={att.id} className="border p-4 rounded-lg space-y-3">
@@ -420,3 +428,4 @@ export default function DefectReportSection({ initialData = null, formId = null 
     </Card>
   );
 };
+
