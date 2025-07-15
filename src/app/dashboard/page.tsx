@@ -1,18 +1,18 @@
-
 "use client";
 import { useEffect, useState } from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit } from 'lucide-react';
+import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, FileVideo, FileDown } from 'lucide-react';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { 
     getRecentAldotForms, 
     getRecentFieldBookEntries,
-    getRecentFieldBookSummaryEntries 
+    getRecentFieldBookSummaryEntries,
+    getRecentDefectReports
 } from '@/services/firestoreService';
-import type { DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
+import type { DashboardAldotFormEntry, DashboardFieldBookEntry, DashboardDefectReportEntry } from '@/types/forms';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -38,70 +38,43 @@ export default function DashboardPage() {
   const [aldotForms, setAldotForms] = useState<DashboardAldotFormEntry[]>([]);
   const [fieldBookEntries, setFieldBookEntries] = useState<DashboardFieldBookEntry[]>([]);
   const [fieldBookSummaryEntries, setFieldBookSummaryEntries] = useState<DashboardFieldBookEntry[]>([]);
-  
-  const [loadingAldot, setLoadingAldot] = useState(true);
-  const [loadingFieldBook, setLoadingFieldBook] = useState(true);
-  const [loadingFieldBookSummary, setLoadingFieldBookSummary] = useState(true);
+  const [defectReports, setDefectReports] = useState<DashboardDefectReportEntry[]>([]);
 
-  const [errorAldot, setErrorAldot] = useState<string | null>(null);
-  const [errorFieldBook, setErrorFieldBook] = useState<string | null>(null);
-  const [errorFieldBookSummary, setErrorFieldBookSummary] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   const { toast } = useToast();
   const router = useRouter();
 
   useEffect(() => {
-    const fetchAldotData = async () => {
-      setLoadingAldot(true);
-      setErrorAldot(null);
+    const fetchAllData = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        const forms = await getRecentAldotForms(20);
-        setAldotForms(forms);
+        const [aldot, fieldBook, fieldBookSummary, defects] = await Promise.all([
+          getRecentAldotForms(20),
+          getRecentFieldBookEntries(20),
+          getRecentFieldBookSummaryEntries(20),
+          getRecentDefectReports(20),
+        ]);
+        setAldotForms(aldot);
+        setFieldBookEntries(fieldBook);
+        setFieldBookSummaryEntries(fieldBookSummary);
+        setDefectReports(defects);
       } catch (err) {
-        console.error("Error fetching ALDOT forms:", err);
-        setErrorAldot("Failed to load ALDOT BC-101 forms.");
-        toast({ variant: "destructive", title: "Error", description: "Failed to load ALDOT BC-101 forms." });
+        console.error("Error fetching dashboard data:", err);
+        const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+        setError(`Failed to load some dashboard data: ${errorMessage}`);
+        toast({ variant: "destructive", title: "Error", description: `Failed to load dashboard data. ${errorMessage}` });
       } finally {
-        setLoadingAldot(false);
+        setLoading(false);
       }
     };
 
-    const fetchFieldBookData = async () => {
-      setLoadingFieldBook(true);
-      setErrorFieldBook(null);
-      try {
-        const entries = await getRecentFieldBookEntries(20);
-        setFieldBookEntries(entries);
-      } catch (err) {
-        console.error("Error fetching Standard Field Book entries:", err);
-        setErrorFieldBook("Failed to load Standard Field Book entries.");
-        toast({ variant: "destructive", title: "Error", description: "Failed to load Standard Field Book entries." });
-      } finally {
-        setLoadingFieldBook(false);
-      }
-    };
-
-    const fetchFieldBookSummaryData = async () => {
-      setLoadingFieldBookSummary(true);
-      setErrorFieldBookSummary(null);
-      try {
-        const entries = await getRecentFieldBookSummaryEntries(20);
-        setFieldBookSummaryEntries(entries);
-      } catch (err) {
-        console.error("Error fetching Field Book Summary entries:", err);
-        setErrorFieldBookSummary("Failed to load Field Book Summary entries.");
-        toast({ variant: "destructive", title: "Error", description: "Failed to load Field Book Summary entries." });
-      } finally {
-        setLoadingFieldBookSummary(false);
-      }
-    };
-
-    fetchAldotData();
-    fetchFieldBookData();
-    fetchFieldBookSummaryData();
+    fetchAllData();
   }, [toast]);
 
-  const handleViewEntry = (type: 'ALDOT' | 'FieldBookStd' | 'FieldBookSummary', id: string) => {
+  const handleViewEntry = (type: 'ALDOT' | 'FieldBookStd' | 'FieldBookSummary' | 'DefectReport', id: string) => {
     let path = '';
     switch (type) {
       case 'ALDOT':
@@ -112,6 +85,9 @@ export default function DashboardPage() {
         break;
       case 'FieldBookSummary':
         path = `/field-book-summary/edit/${id}`;
+        break;
+      case 'DefectReport':
+        path = `/reports/edit/${id}`;
         break;
       default:
         toast({
@@ -124,6 +100,11 @@ export default function DashboardPage() {
     router.push(path);
   };
 
+  const handleExportPdf = (id: string) => {
+    const printUrl = `/reports/${id}/print`;
+    window.open(printUrl, '_blank');
+  };
+
   const renderLoadingErrorState = (loading: boolean, error: string | null, dataLength: number, typeName: string) => {
     if (loading) {
       return (
@@ -133,7 +114,7 @@ export default function DashboardPage() {
         </div>
       );
     }
-    if (error) {
+    if (error && dataLength === 0) { // Only show global error if specific data fails
       return (
         <div className="flex items-center justify-center py-4 text-destructive">
           <AlertTriangle className="h-8 w-8 mr-2" />
@@ -150,6 +131,53 @@ export default function DashboardPage() {
   return (
     <AppLayout>
       <div className="space-y-8">
+        {error && !loading && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Loading Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-2xl font-semibold flex items-center gap-2">
+              <FileVideo className="h-7 w-7 text-primary" /> Recent Defect Reports
+            </CardTitle>
+            <CardDescription>Showing the last 20 submitted Defect Reports.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {renderLoadingErrorState(loading, error, defectReports.length, "Defect Reports") || (
+              <ScrollArea className="w-full rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Report Date</TableHead>
+                      <TableHead>Title</TableHead>
+                      <TableHead>Inspector</TableHead>
+                      <TableHead>Attachments</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {defectReports.map((report) => (
+                      <TableRow key={report.id}>
+                        <TableCell>{formatDateSafe(report.reportDate)}</TableCell>
+                        <TableCell>{report.title}</TableCell>
+                        <TableCell>{report.inspectorName}</TableCell>
+                        <TableCell>{report.attachmentCount}</TableCell>
+                        <TableCell className="text-right space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleViewEntry('DefectReport', report.id)}>
+                            <Edit className="mr-1 h-4 w-4" /> View/Edit
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={() => handleExportPdf(report.id)}>
+                            <FileDown className="mr-1 h-4 w-4" /> PDF
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <ScrollBar orientation="horizontal" />
+              </ScrollArea>
+            )}
+          </CardContent>
+        </Card>
+
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-2xl font-semibold flex items-center gap-2">
@@ -158,7 +186,7 @@ export default function DashboardPage() {
             <CardDescription>Showing the last 20 submitted ALDOT BC-101 daily reports.</CardDescription>
           </CardHeader>
           <CardContent>
-            {renderLoadingErrorState(loadingAldot, errorAldot, aldotForms.length, "ALDOT BC-101 forms") || (
+            {renderLoadingErrorState(loading, error, aldotForms.length, "ALDOT BC-101 forms") || (
               <ScrollArea className="w-full rounded-md border">
                 <Table>
                   <TableHeader>
@@ -200,7 +228,7 @@ export default function DashboardPage() {
             <CardDescription>Showing the last 20 saved Standard Field Book entries.</CardDescription>
           </CardHeader>
           <CardContent>
-            {renderLoadingErrorState(loadingFieldBook, errorFieldBook, fieldBookEntries.length, "Standard Field Book entries") || (
+            {renderLoadingErrorState(loading, error, fieldBookEntries.length, "Standard Field Book entries") || (
               <ScrollArea className="w-full rounded-md border">
                 <Table>
                   <TableHeader>
@@ -238,7 +266,7 @@ export default function DashboardPage() {
             <CardDescription>Showing the last 20 saved 5-Ticket Summary Field Book entries.</CardDescription>
           </CardHeader>
           <CardContent>
-            {renderLoadingErrorState(loadingFieldBookSummary, errorFieldBookSummary, fieldBookSummaryEntries.length, "5-Ticket Summary entries") || (
+            {renderLoadingErrorState(loading, error, fieldBookSummaryEntries.length, "5-Ticket Summary entries") || (
               <ScrollArea className="w-full rounded-md border">
                 <Table>
                   <TableHeader>
@@ -267,10 +295,7 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
-
       </div>
     </AppLayout>
   );
 }
-
-    

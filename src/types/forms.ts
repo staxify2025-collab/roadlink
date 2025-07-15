@@ -1,4 +1,3 @@
-
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -87,4 +86,36 @@ export interface DashboardFieldBookEntry {
   entryType: 'standard' | 'summary';
 }
 
-    
+// For DefectReportSection.tsx (New for Video/Photo reports)
+export interface MediaAttachment {
+  id: string; // client-side UUID
+  type: 'image' | 'video';
+  fileName: string;
+  fileUrl: string; // a local blob or object URL for previews
+  storagePath: string; // path in Firebase Storage after upload
+  notes: string;
+  thumbnailUrl?: string; // Data URL for video thumbnail
+}
+
+export interface DefectReportData {
+  title: string;
+  reportDate: string; // ISO String
+  inspectorName: string;
+  attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[]; // Store only persistent data
+  createdAt?: Timestamp | Date;
+  updatedAt?: Timestamp | Date | null;
+}
+
+export interface DefectReportDocument extends DefectReportData {
+  id: string; // Firestore document ID
+}
+
+export interface DashboardDefectReportEntry {
+    id: string;
+    title: string;
+    reportDate: string;
+    inspectorName: string;
+    attachmentCount: number;
+    createdAt: Timestamp | Date;
+    updatedAt?: Timestamp | Date | null;
+}

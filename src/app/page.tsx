@@ -1,7 +1,6 @@
-
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, Camera, ClipboardEdit, LayoutDashboard, ListChecks } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, FileVideo } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -10,6 +9,12 @@ const features = [
     description: 'View recent Field Book entries and ALDOT BC-101 forms.',
     href: '/dashboard',
     icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Defect Reports (Video & Photo)',
+    description: 'Record video/photos of defects, add notes, and save reports.',
+    href: '/reports',
+    icon: <FileVideo className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Field Book',
@@ -34,12 +39,6 @@ const features = [
     description: 'Correct liquid asphalt volume to 60°F.',
     href: '/asphalt-volume-correction',
     icon: <FlaskConical className="h-8 w-8 text-primary" />,
-  },
-  {
-    title: 'Photos & Notes',
-    description: 'Upload defect photos and add notes. AI analysis available.',
-    href: '/photos-notes',
-    icon: <Camera className="h-8 w-8 text-primary" />,
   },
   {
     title: 'ALDOT BC-101 Form',
@@ -78,5 +77,3 @@ export default function HomePage() {
     </AppLayout>
   );
 }
-
-    

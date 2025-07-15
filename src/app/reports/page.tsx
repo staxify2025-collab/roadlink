@@ -1,11 +1,11 @@
 import AppLayout from '@/components/layout/AppLayout';
-import PhotoNotesSection from '@/components/PhotoNotesSection';
+import DefectReportSection from '@/components/DefectReportSection';
 
-export default function PhotosNotesPage() {
+export default function DefectReportPage() {
   return (
     <AppLayout>
       <div className="flex justify-center">
-        <PhotoNotesSection />
+        <DefectReportSection />
       </div>
     </AppLayout>
   );

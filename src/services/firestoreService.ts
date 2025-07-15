@@ -1,8 +1,7 @@
-
 'use server';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry, DefectReportData, DefectReportDocument, DashboardDefectReportEntry } from '@/types/forms';
 
 // Helper to convert Timestamps to Dates for form population if needed, though usually forms take strings/numbers
 // For now, forms handle Timestamps by just taking other fields. If Date objects were needed for date pickers from Firestore data:
@@ -234,4 +233,71 @@ export async function deleteFieldBookEntry(id: string, collectionName: "fieldBoo
     }
 }
 
-    
+// --- Defect Reports (Video/Photo) ---
+export async function saveDefectReport(reportData: DefectReportData): Promise<string> {
+    try {
+      const docRef = await addDoc(collection(db, "defectReports"), {
+        ...reportData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return docRef.id;
+    } catch (e) {
+      console.error("Error adding Defect Report document: ", e);
+      throw new Error("Failed to save Defect Report to Firestore.");
+    }
+}
+
+export async function updateDefectReport(id: string, reportData: Partial<DefectReportData>): Promise<void> {
+    try {
+        const reportDocRef = doc(db, "defectReports", id);
+        await updateDoc(reportDocRef, {
+            ...reportData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating Defect Report document: ", e);
+        throw new Error("Failed to update Defect Report in Firestore.");
+    }
+}
+
+export async function getDefectReportById(id: string): Promise<DefectReportDocument | null> {
+    try {
+        const docRef = doc(db, "defectReports", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as DefectReportDocument;
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error fetching Defect Report by ID: ", e);
+        throw new Error("Failed to fetch Defect Report from Firestore.");
+    }
+}
+
+export async function getRecentDefectReports(count: number = 20): Promise<DashboardDefectReportEntry[]> {
+    try {
+      const reportsCollection = collection(db, "defectReports");
+      const q = query(reportsCollection, orderBy("updatedAt", "desc"), limit(count));
+      const querySnapshot = await getDocs(q);
+      
+      const reports: DashboardDefectReportEntry[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        reports.push({
+          id: doc.id,
+          title: data.title || 'Untitled Report',
+          reportDate: data.reportDate, 
+          inspectorName: data.inspectorName || 'N/A',
+          attachmentCount: data.attachments?.length || 0,
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt,
+        });
+      });
+      return reports;
+    } catch (e) {
+      console.error("Error fetching recent defect reports: ", e);
+      throw new Error("Failed to fetch defect reports from Firestore.");
+    }
+  }
