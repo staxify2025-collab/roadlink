@@ -31,6 +31,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   
   const [isRecording, setIsRecording] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -54,6 +55,44 @@ export default function DefectReportSection({ initialData = null, formId = null 
       setAttachments(mappedAttachments);
     }
   }, [initialData, formId]);
+
+  const handleAiAnalyze = async (attachment: MediaAttachment) => {
+    if (attachment.type !== 'image' || !attachment.fileUrl.startsWith('data:image')) return;
+    setAnalyzingId(attachment.id);
+    try {
+      const input: AnalyzeDefectInput = { photoDataUri: attachment.fileUrl };
+      const result = await analyzeDefect(input);
+      
+      if (!result.isRoadSurface) {
+         toast({ variant: 'default', title: 'Analysis Complete', description: "The image does not appear to be a road surface."});
+         handleNoteChange(attachment.id, result.description);
+         return;
+      }
+
+      const notes = [
+        `Description: ${result.description}`,
+        `Potential Defects: ${result.potentialDefects.length > 0 ? result.potentialDefects.join(', ') : 'None identified.'}`
+      ].join('\n\n');
+      
+      handleNoteChange(attachment.id, notes);
+      toast({ title: 'AI Analysis Complete', description: 'Defect notes have been populated.' });
+
+    } catch (err) {
+      console.error("AI analysis failed:", err);
+      toast({ variant: 'destructive', title: 'AI Analysis Failed', description: 'Could not analyze the image.' });
+    } finally {
+      setAnalyzingId(null);
+    }
+  };
+
+  const fileToDataUri = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
   
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -69,11 +108,15 @@ export default function DefectReportSection({ initialData = null, formId = null 
             toast({ variant: 'destructive', title: 'Invalid File Type', description: `${file.name} is not an image or video.` });
             continue;
         }
+
+        const isImage = file.type.startsWith('image/');
+        const fileUrl = isImage ? await fileToDataUri(file) : URL.createObjectURL(file);
+
         const newAttachment: MediaAttachment = {
           id: crypto.randomUUID(),
-          type: file.type.startsWith('image/') ? 'image' : 'video',
+          type: isImage ? 'image' : 'video',
           fileName: file.name,
-          fileUrl: URL.createObjectURL(file),
+          fileUrl: fileUrl,
           notes: '',
           storagePath: '',
         };
@@ -215,7 +258,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
       setError("Please fill in all required report details (Title, Date, Inspector Name).");
       return;
     }
-    const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || att.storagePath);
+    const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || (att.storagePath && att.storagePath.startsWith('https://')));
     if (!allUploaded) {
       setError("Some files are still uploading. Please wait for all uploads to complete before saving.");
       return;
@@ -318,7 +361,9 @@ export default function DefectReportSection({ initialData = null, formId = null 
                             <div className="flex justify-between items-start">
                                 <div className="flex items-center gap-3">
                                    {att.type === 'video' ? (
-                                        <video src={att.fileUrl} className="w-24 h-24 object-cover rounded-md bg-black" controls />
+                                        att.thumbnailUrl ? 
+                                        <Image src={att.thumbnailUrl} alt={`Thumbnail for ${att.fileName}`} width={96} height={96} className="w-24 h-24 object-cover rounded-md bg-black" />
+                                        : <video src={att.fileUrl} className="w-24 h-24 object-cover rounded-md bg-black" />
                                     ) : (
                                         <Image src={att.fileUrl} alt={att.fileName} width={96} height={96} className="w-24 h-24 object-cover rounded-md" />
                                     )}
@@ -338,6 +383,22 @@ export default function DefectReportSection({ initialData = null, formId = null 
                                 <Label htmlFor={`notes-${att.id}`}>Notes for {att.fileName}</Label>
                                 <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="Describe the defect, location, etc."/>
                              </div>
+                              {att.type === 'image' && att.fileUrl.startsWith('data:image') && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleAiAnalyze(att)}
+                                  disabled={analyzingId === att.id}
+                                  className="mt-2"
+                                >
+                                  {analyzingId === att.id ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <WandSparkles className="mr-2 h-4 w-4" />
+                                  )}
+                                  Analyze with AI
+                                </Button>
+                            )}
                         </div>
                     ))}
                     {attachments.length === 0 && !isRecording && <p className="text-sm text-center text-muted-foreground py-4">No media attached yet.</p>}
@@ -346,7 +407,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
         </Card>
       </CardContent>
       <CardFooter>
-        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving}>
+        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving || Object.values(uploadProgress).some(p => p > 0 && p < 100)}>
           {isSaving ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
           ) : isEditMode ? (
