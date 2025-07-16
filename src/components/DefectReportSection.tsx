@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, type ChangeEvent, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
@@ -6,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { FileVideo, Camera, Video, Trash2, Loader2, Save, Edit, AlertTriangle, X } from 'lucide-react';
+import { Camera, Trash2, Loader2, Save, Edit, AlertTriangle, UploadCloud, Smartphone } from 'lucide-react';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -14,8 +13,6 @@ import type { MediaAttachment, DefectReportData, DefectReportDocument } from '@/
 import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { saveDefectReport, updateDefectReport } from '@/services/firestoreService';
-
-const MAX_VIDEO_DURATION_MS = 60000; // 60 seconds
 
 interface DefectReportSectionProps {
   initialData?: DefectReportDocument | null;
@@ -32,11 +29,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const [isSaving, setIsSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   
-  const [isRecording, setIsRecording] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-  const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
 
@@ -45,11 +38,10 @@ export default function DefectReportSection({ initialData = null, formId = null 
       setTitle(initialData.title);
       setReportDate(initialData.reportDate.split('T')[0]);
       setInspectorName(initialData.inspectorName);
-      // Map Firestore data to client-side state
       const mappedAttachments: MediaAttachment[] = initialData.attachments.map(att => ({
         ...att,
-        id: crypto.randomUUID(), // Assign new client-side ID
-        fileUrl: att.storagePath, // Use storagePath for preview in edit mode
+        id: crypto.randomUUID(),
+        fileUrl: att.storagePath,
       }));
       setAttachments(mappedAttachments);
     }
@@ -68,115 +60,42 @@ export default function DefectReportSection({ initialData = null, formId = null 
     if (e.target.files) {
       const files = Array.from(e.target.files);
       addFilesToAttachments(files);
-      e.target.value = ''; // Reset input
+      e.target.value = ''; // Reset input to allow same file selection again
     }
   };
 
   const addFilesToAttachments = async (files: File[]) => {
      for (const file of files) {
-        if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-            toast({ variant: 'destructive', title: 'Invalid File Type', description: `${file.name} is not an image or video.` });
+        if (!file.type.startsWith('image/')) {
+            toast({ variant: 'destructive', title: 'Invalid File Type', description: `${file.name} is not an image.` });
             continue;
         }
 
-        const isImage = file.type.startsWith('image/');
-        const fileUrl = isImage ? await fileToDataUri(file) : URL.createObjectURL(file);
+        const fileUrl = await fileToDataUri(file);
 
         const newAttachment: MediaAttachment = {
           id: crypto.randomUUID(),
-          type: isImage ? 'image' : 'video',
+          type: 'image',
           fileName: file.name,
           fileUrl: fileUrl,
           notes: '',
           storagePath: '',
         };
 
-        if (newAttachment.type === 'video') {
-            try {
-                newAttachment.thumbnailUrl = await generateVideoThumbnail(file);
-            } catch (err) {
-                console.error("Could not generate thumbnail for", file.name, err);
-            }
-        }
-
         setAttachments(prev => [...prev, newAttachment]);
         uploadFile(newAttachment.id, file);
      }
   };
-
-  const startRecording = async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toast({ variant: 'destructive', title: 'Not Supported', description: 'Video recording is not supported on your browser.'});
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.muted = true; // Mute preview to avoid feedback
-        videoRef.current.play();
-      }
-      setIsRecording(true);
-      
-      mediaRecorderRef.current = new MediaRecorder(stream);
-      recordedChunksRef.current = [];
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          recordedChunksRef.current.push(event.data);
+  
+  const triggerFileInput = (capture: boolean = false) => {
+    if (fileInputRef.current) {
+        if (capture) {
+            fileInputRef.current.setAttribute('capture', 'environment');
+        } else {
+            fileInputRef.current.removeAttribute('capture');
         }
-      };
-      mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
-        const fileName = `recording-${new Date().toISOString()}.webm`;
-        addFilesToAttachments([new File([blob], fileName, { type: 'video/webm' })]);
-        
-        // Stop all tracks on the stream to turn off the camera
-        stream.getTracks().forEach(track => track.stop());
-        if(videoRef.current) videoRef.current.srcObject = null;
-        setIsRecording(false);
-      };
-      mediaRecorderRef.current.start();
-      
-      // Stop recording after max duration
-      recordingTimerRef.current = setTimeout(stopRecording, MAX_VIDEO_DURATION_MS);
-      
-    } catch (err) {
-      toast({ variant: 'destructive', title: 'Camera Access Denied', description: 'Please enable camera permissions to record video.'});
-      console.error(err);
+        fileInputRef.current.click();
     }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-      mediaRecorderRef.current.stop();
-    }
-    if (recordingTimerRef.current) {
-        clearTimeout(recordingTimerRef.current);
-    }
-  };
-
-  const generateVideoThumbnail = (file: File, seekTo = 0.5): Promise<string> => {
-      return new Promise((resolve, reject) => {
-          const videoPlayer = document.createElement('video');
-          videoPlayer.src = URL.createObjectURL(file);
-          videoPlayer.load();
-          videoPlayer.addEventListener('loadedmetadata', () => {
-              videoPlayer.currentTime = seekTo;
-          });
-          videoPlayer.addEventListener('seeked', () => {
-              const canvas = document.createElement('canvas');
-              canvas.width = videoPlayer.videoWidth;
-              canvas.height = videoPlayer.videoHeight;
-              const ctx = canvas.getContext('2d');
-              if (!ctx) return reject('Could not get canvas context');
-              ctx.drawImage(videoPlayer, 0, 0, canvas.width, canvas.height);
-              URL.revokeObjectURL(videoPlayer.src); // clean up
-              resolve(canvas.toDataURL('image/jpeg', 0.75));
-          });
-          videoPlayer.addEventListener('error', (err) => {
-              reject(err);
-          });
-      });
   };
 
   const uploadFile = (attachmentId: string, file: File) => {
@@ -192,14 +111,14 @@ export default function DefectReportSection({ initialData = null, formId = null 
       (error) => {
         console.error("Upload error:", error);
         toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
-        setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 })); // Indicate error
+        setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 }));
       },
       () => {
         getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
           setAttachments(prev => prev.map(att => 
             att.id === attachmentId ? { ...att, storagePath: downloadURL } : att
           ));
-          setUploadProgress(prev => ({ ...prev, [attachmentId]: 100 })); // Indicate completion
+          setUploadProgress(prev => ({ ...prev, [attachmentId]: 100 }));
         });
       }
     );
@@ -208,7 +127,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const handleRemoveAttachment = (id: string) => {
     const attachment = attachments.find(att => att.id === id);
     if(attachment) {
-      URL.revokeObjectURL(attachment.fileUrl); // Clean up blob URL
+      URL.revokeObjectURL(attachment.fileUrl);
     }
     setAttachments(prev => prev.filter(att => att.id !== id));
     setUploadProgress(prev => {
@@ -216,8 +135,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
         delete newProgress[id];
         return newProgress;
     });
-    // Note: This does not delete the file from Firebase Storage if it already uploaded.
-    // A production app would need a cleanup function for that.
   };
 
   const handleNoteChange = (id: string, value: string) => {
@@ -238,7 +155,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
     setIsSaving(true);
     setError(null);
     
-    // Prepare data for Firestore by removing client-side properties
     const attachmentsForFirestore = attachments.map(({ id, fileUrl, ...rest }) => rest);
     
     const reportData: DefectReportData = {
@@ -255,7 +171,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
       } else {
         const newId = await saveDefectReport(reportData);
         toast({ title: "Report Saved", description: "Your new defect report has been saved." });
-        // Optionally redirect or reset form here
       }
     } catch (err) {
       console.error("Failed to save report:", err);
@@ -271,11 +186,11 @@ export default function DefectReportSection({ initialData = null, formId = null 
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
         <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-          <FileVideo className="h-7 w-7 text-primary" />
+          <Camera className="h-7 w-7 text-primary" />
           {isEditMode ? "Edit Defect Report" : "Create Defect Report"}
         </CardTitle>
         <CardDescription>
-          {isEditMode ? `Editing report ID: ${formId}` : "Record videos or upload photos of defects, add notes, and save the report."}
+          {isEditMode ? `Editing report ID: ${formId}` : "Capture or upload photos of defects, add notes, and save the report."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -303,43 +218,26 @@ export default function DefectReportSection({ initialData = null, formId = null 
 
         <Card>
             <CardHeader>
-                <CardTitle className="text-lg">Media Attachments</CardTitle>
-                 <CardDescription>Record video or upload files. Notes can be added for each attachment.</CardDescription>
+                <CardTitle className="text-lg">Photo Attachments</CardTitle>
+                 <CardDescription>Capture photos with your device camera or upload from your library. Notes can be added for each photo.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                    <Button onClick={startRecording} disabled={isRecording} variant="outline" className="flex-1">
-                        <Video className="mr-2 h-4 w-4" /> Record Video
+                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1">
+                        <Smartphone className="mr-2 h-4 w-4" /> Capture Photo
                     </Button>
-                    <Button asChild variant="outline" className="flex-1">
-                        <label htmlFor="file-upload" className="cursor-pointer">
-                            <Camera className="mr-2 h-4 w-4" /> Upload Files
-                        </label>
+                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1">
+                        <UploadCloud className="mr-2 h-4 w-4" /> Upload Photo(s)
                     </Button>
-                    <Input id="file-upload" type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
+                    <Input ref={fileInputRef} id="file-upload" type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
                 </div>
                 
-                <div className={!isRecording ? 'hidden' : ''}>
-                    <div className="p-4 border-dashed border-red-500 border-2 rounded-lg">
-                        <video ref={videoRef} className="w-full rounded-md" autoPlay playsInline muted />
-                        <Button onClick={stopRecording} variant="destructive" className="w-full mt-2">
-                            <X className="mr-2 h-4 w-4"/> Stop Recording
-                        </Button>
-                    </div>
-                </div>
-
                 <div className="space-y-4">
                     {attachments.map(att => (
                         <div key={att.id} className="border p-4 rounded-lg space-y-3">
                             <div className="flex justify-between items-start">
                                 <div className="flex items-center gap-3">
-                                   {att.type === 'video' ? (
-                                        att.thumbnailUrl ? 
-                                        <Image src={att.thumbnailUrl} alt={`Thumbnail for ${att.fileName}`} width={96} height={96} className="w-24 h-24 object-cover rounded-md bg-black" />
-                                        : <video src={att.fileUrl} className="w-24 h-24 object-cover rounded-md bg-black" />
-                                    ) : (
-                                        <Image src={att.fileUrl} alt={att.fileName} width={96} height={96} className="w-24 h-24 object-cover rounded-md" />
-                                    )}
+                                    <Image src={att.fileUrl} alt={att.fileName} width={96} height={96} className="w-24 h-24 object-cover rounded-md" />
                                     <span className="font-medium break-all">{att.fileName}</span>
                                 </div>
                                 <Button variant="ghost" size="icon" onClick={() => handleRemoveAttachment(att.id)}>
@@ -358,7 +256,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
                              </div>
                         </div>
                     ))}
-                    {attachments.length === 0 && !isRecording && <p className="text-sm text-center text-muted-foreground py-4">No media attached yet.</p>}
+                    {attachments.length === 0 && <p className="text-sm text-center text-muted-foreground py-4">No photos attached yet.</p>}
                 </div>
             </CardContent>
         </Card>

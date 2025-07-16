@@ -86,15 +86,14 @@ export interface DashboardFieldBookEntry {
   entryType: 'standard' | 'summary';
 }
 
-// For DefectReportSection.tsx (New for Video/Photo reports)
+// For DefectReportSection.tsx (New for Photo reports)
 export interface MediaAttachment {
   id: string; // client-side UUID
-  type: 'image' | 'video';
+  type: 'image';
   fileName: string;
-  fileUrl: string; // a local blob or object URL for previews
+  fileUrl: string; // a local blob or data URI for previews
   storagePath: string; // path in Firebase Storage after upload
   notes: string;
-  thumbnailUrl?: string; // Data URL for video thumbnail
 }
 
 export interface DefectReportData {

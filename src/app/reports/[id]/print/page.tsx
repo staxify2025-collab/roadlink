@@ -107,27 +107,18 @@ export default function PrintReportPage() {
           {report.attachments.map((attachment, index) => (
             <div key={index} className="p-4 border border-gray-200 rounded-lg">
               <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
-                {attachment.type === 'video' ? <FileVideo className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
+                <Camera className="w-5 h-5" />
                 Attachment #{index + 1}: {attachment.fileName}
               </h3>
               <div className="grid grid-cols-3 gap-4">
                 <div className="col-span-1">
-                  {attachment.thumbnailUrl ? (
-                    <img src={attachment.thumbnailUrl} alt={`Thumbnail for ${attachment.fileName}`} className="w-full h-auto rounded-md shadow-md border" />
-                  ) : attachment.type === 'image' ? (
-                     <img src={attachment.storagePath} alt={`Image for ${attachment.fileName}`} className="w-full h-auto rounded-md shadow-md border" />
-                  ) : (
-                    <div className="w-full aspect-video bg-gray-200 flex items-center justify-center rounded-md">
-                        <span className="text-gray-500 text-sm">No Thumbnail</span>
-                    </div>
-                  )}
+                  <img src={attachment.storagePath} alt={`Image for ${attachment.fileName}`} className="w-full h-auto rounded-md shadow-md border" />
                 </div>
                 <div className="col-span-2">
                   <h4 className="font-semibold">Notes:</h4>
                   <p className="text-gray-700 whitespace-pre-wrap">{attachment.notes || 'No notes provided.'}</p>
                 </div>
               </div>
-               {attachment.type === 'video' && <p className="text-xs text-gray-500 mt-2">Note: This is a thumbnail. The full video is available in the app.</p>}
             </div>
           ))}
           {report.attachments.length === 0 && <p>No attachments for this report.</p>}

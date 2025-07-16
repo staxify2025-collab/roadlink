@@ -4,7 +4,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, FileVideo, FileDown } from 'lucide-react';
+import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown } from 'lucide-react';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { 
     getRecentAldotForms, 
@@ -136,7 +136,7 @@ export default function DashboardPage() {
         <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-              <FileVideo className="h-7 w-7 text-primary" /> Recent Defect Reports
+              <Camera className="h-7 w-7 text-primary" /> Recent Defect Reports
             </CardTitle>
             <CardDescription>Showing the last 20 submitted Defect Reports.</CardDescription>
           </CardHeader>
