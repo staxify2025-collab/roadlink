@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { FileVideo, Camera, UploadCloud, Video, Trash2, WandSparkles, Loader2, Save, Edit, AlertTriangle, X } from 'lucide-react';
+import { FileVideo, Camera, Video, Trash2, Loader2, Save, Edit, AlertTriangle, X } from 'lucide-react';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -14,7 +14,6 @@ import type { MediaAttachment, DefectReportData, DefectReportDocument } from '@/
 import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { saveDefectReport, updateDefectReport } from '@/services/firestoreService';
-import { analyzeDefect, AnalyzeDefectInput } from '@/ai/flows/analyze-defect-flow';
 
 const MAX_VIDEO_DURATION_MS = 60000; // 60 seconds
 
@@ -32,7 +31,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   
   const [isRecording, setIsRecording] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -56,35 +54,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
       setAttachments(mappedAttachments);
     }
   }, [initialData, formId]);
-
-  const handleAiAnalyze = async (attachment: MediaAttachment) => {
-    if (attachment.type !== 'image' || !attachment.fileUrl.startsWith('data:image')) return;
-    setAnalyzingId(attachment.id);
-    try {
-      const input: AnalyzeDefectInput = { photoDataUri: attachment.fileUrl };
-      const result = await analyzeDefect(input);
-      
-      if (!result.isRoadSurface) {
-         toast({ variant: 'default', title: 'Analysis Complete', description: "The image does not appear to be a road surface."});
-         handleNoteChange(attachment.id, result.description);
-         return;
-      }
-
-      const notes = [
-        `Description: ${result.description}`,
-        `Potential Defects: ${result.potentialDefects.length > 0 ? result.potentialDefects.join(', ') : 'None identified.'}`
-      ].join('\n\n');
-      
-      handleNoteChange(attachment.id, notes);
-      toast({ title: 'AI Analysis Complete', description: 'Defect notes have been populated.' });
-
-    } catch (err) {
-      console.error("AI analysis failed:", err);
-      toast({ variant: 'destructive', title: 'AI Analysis Failed', description: 'Could not analyze the image.' });
-    } finally {
-      setAnalyzingId(null);
-    }
-  };
 
   const fileToDataUri = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -128,9 +97,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
             } catch (err) {
                 console.error("Could not generate thumbnail for", file.name, err);
             }
-        } else if (newAttachment.type === 'image') {
-          // Immediately trigger AI analysis for newly uploaded images
-          handleAiAnalyze(newAttachment);
         }
 
         setAttachments(prev => [...prev, newAttachment]);
@@ -353,10 +319,9 @@ export default function DefectReportSection({ initialData = null, formId = null 
                     <Input id="file-upload" type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
                 </div>
                 
-                {/* Video element is now always rendered but hidden unless recording */}
                 <div className={!isRecording ? 'hidden' : ''}>
                     <div className="p-4 border-dashed border-red-500 border-2 rounded-lg">
-                        <video ref={videoRef} className="w-full rounded-md" autoPlay playsInline muted playsInline />
+                        <video ref={videoRef} className="w-full rounded-md" autoPlay playsInline muted />
                         <Button onClick={stopRecording} variant="destructive" className="w-full mt-2">
                             <X className="mr-2 h-4 w-4"/> Stop Recording
                         </Button>
@@ -391,22 +356,6 @@ export default function DefectReportSection({ initialData = null, formId = null 
                                 <Label htmlFor={`notes-${att.id}`}>Notes for {att.fileName}</Label>
                                 <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="Describe the defect, location, etc."/>
                              </div>
-                              {att.type === 'image' && att.fileUrl.startsWith('data:image') && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleAiAnalyze(att)}
-                                  disabled={analyzingId === att.id}
-                                  className="mt-2"
-                                >
-                                  {analyzingId === att.id ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                  ) : (
-                                    <WandSparkles className="mr-2 h-4 w-4" />
-                                  )}
-                                  Analyze with AI
-                                </Button>
-                            )}
                         </div>
                     ))}
                     {attachments.length === 0 && !isRecording && <p className="text-sm text-center text-muted-foreground py-4">No media attached yet.</p>}
@@ -428,4 +377,3 @@ export default function DefectReportSection({ initialData = null, formId = null 
     </Card>
   );
 };
-
