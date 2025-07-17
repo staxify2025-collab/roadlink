@@ -5,11 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2, Edit } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit, CheckCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
+import { useAutosave } from '@/hooks/useAutosave';
+import { useRouter } from 'next/navigation';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
   Array(count).fill(null).map((_, index) => ({
@@ -95,23 +97,57 @@ interface FieldBookTableProps {
     entryType?: 'standard'; 
 }
 
-const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = null }) => {
+const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: propFormId = null }) => {
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
-  const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
+  const [formId, setFormId] = useState<string | null>(propFormId);
+  const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
+
+  const onSave = async (data: typeof rows) => {
+    const nonEmptyRowsData = data.filter(row => 
+        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
+    ).map(({id, ...rest}) => rest);
+
+    if (nonEmptyRowsData.length === 0) {
+        return null;
+    }
+    
+    const payload = { rows: nonEmptyRowsData, entryType: 'standard' as const };
+
+    if (formId) {
+      await updateFieldBookEntry(formId, payload, "fieldBookEntries");
+      return formId;
+    } else {
+      const newId = await saveFieldBookEntry(payload, "fieldBookEntries");
+      if (newId) {
+        setFormId(newId);
+        setIsEditMode(true);
+        router.replace(`/field-book/edit/${newId}`, { scroll: false });
+        return newId;
+      }
+    }
+    return null;
+  };
+  
+  const { isSaving, saveStatus } = useAutosave(rows, onSave, 3000);
 
   useEffect(() => {
-    if (initialData && initialData.rows && formId) {
+    if (initialData && propFormId) {
         const mappedRows = initialData.rows.map((row, index) => ({
-            ...generateInitialRows(1)[0], // Start with default structure for safety
+            ...generateInitialRows(1)[0],
             ...row,
             id: index 
         }));
       setRows(mappedRows.length > 0 ? mappedRows : generateInitialRows(70));
+      setFormId(propFormId);
+      setIsEditMode(true);
     } else {
       setRows(generateInitialRows(70));
+      setFormId(null);
+      setIsEditMode(false);
     }
-  }, [initialData, formId]);
+  }, [initialData, propFormId]);
 
 
   const handleInputChange = (index: number, field: keyof Omit<FieldBookRow, 'id'>, value: string) => {
@@ -133,48 +169,6 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
         title: "Recalculated",
         description: "All row calculations have been updated.",
     });
-  };
-
-  const handleSaveToCloud = async () => {
-    setIsSaving(true);
-    const nonEmptyRowsData = rows.filter(row => 
-        Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
-    ).map(({id, ...rest}) => rest); // Remove client-side id before saving
-
-    if (nonEmptyRowsData.length === 0) {
-        toast({
-            variant: "destructive",
-            title: "No Data",
-            description: "Cannot save an empty field book to the cloud.",
-        });
-        setIsSaving(false);
-        return;
-    }
-
-    try {
-      if (formId && initialData) {
-        await updateFieldBookEntry(formId, { rows: nonEmptyRowsData, entryType: 'standard' }, "fieldBookEntries");
-        toast({
-          title: "Field Book Updated",
-          description: `Entry ID: ${formId} updated in cloud successfully.`,
-        });
-      } else {
-        const entryId = await saveFieldBookEntry({ rows: nonEmptyRowsData, entryType: 'standard' }, "fieldBookEntries");
-        toast({
-          title: "Field Book Saved",
-          description: `New entry (ID: ${entryId}) saved to cloud successfully.`,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to save/update field book:", error);
-      toast({
-        variant: "destructive",
-        title: formId ? "Update Failed" : "Save Failed",
-        description: `Could not ${formId ? 'update' : 'save'} field book to cloud. Check console.`,
-      });
-    } finally {
-      setIsSaving(false);
-    }
   };
 
   const exportToCSV = () => {
@@ -215,12 +209,21 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
     }
   };
   
-  const isEditMode = !!(formId && initialData);
   const cardTitle = isEditMode ? "Edit Field Book Entry" : "Field Book";
-  const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. Calculations are automatic. Save to cloud or export CSV.";
-  const saveButtonText = isEditMode ? "Update in Cloud" : "Save to Cloud";
-  const saveButtonIcon = isEditMode ? <Edit className="mr-0 sm:mr-2 h-4 w-4" /> : <Save className="mr-0 sm:mr-2 h-4 w-4" />;
-
+  const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. Calculations are automatic. Changes are saved automatically.";
+  
+  const renderSaveStatus = () => {
+    switch (saveStatus) {
+      case 'saving':
+        return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
+      case 'saved':
+        return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
+      case 'idle':
+         return 'Unsaved Changes';
+      default:
+        return 'Not Saved';
+    }
+  };
 
   return (
     <Card className="shadow-lg">
@@ -230,29 +233,17 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId = 
             <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
             <CardDescription>{cardDescription}</CardDescription>
           </div>
-          <div className="flex gap-2 flex-wrap">
+           <div className="flex gap-2 flex-wrap items-center">
+             <div className="text-sm text-muted-foreground flex items-center p-2 rounded-lg bg-muted h-9">
+                {renderSaveStatus()}
+            </div>
             <Button onClick={recalculateAllRows} variant="outline" size="sm" title="Recalculate all rows" disabled={isSaving}>
               <RefreshCw className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Recalculate</span>
             </Button>
-            <Button onClick={exportToCSV} variant="outline" size="sm" disabled={isSaving}>
+            <Button onClick={exportToCSV} variant="outline" size="sm" disabled={isSaving || !isEditMode}>
               <Download className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Export CSV</span>
-            </Button>
-            <Button onClick={handleSaveToCloud} variant="default" size="sm" disabled={isSaving}>
-              {isSaving ? (
-                <>
-                  <Loader2 className="mr-0 sm:mr-2 h-4 w-4 animate-spin" />
-                  <span className="hidden sm:inline">Saving...</span>
-                  <span className="sm:hidden">Saving...</span>
-                </>
-              ) : (
-                <>
-                  {saveButtonIcon}
-                  <span className="hidden sm:inline">{saveButtonText}</span>
-                  <span className="sm:hidden">{isEditMode ? "Update" : "Save"}</span>
-                </>
-              )}
             </Button>
           </div>
         </div>

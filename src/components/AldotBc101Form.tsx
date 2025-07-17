@@ -7,10 +7,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit } from 'lucide-react';
+import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { saveAldotForm, updateAldotForm } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
+import { useAutosave } from '@/hooks/useAutosave';
+import { useRouter } from 'next/navigation';
 
 interface AldotBc101FormProps {
   initialData?: AldotFormData | null;
@@ -50,20 +52,46 @@ const defaultFormData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'> = {
   inspectorName: '',
 };
 
-const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, formId = null }) => {
+const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, formId: propFormId = null }) => {
   const { toast } = useToast();
-  const [isSaving, setIsSaving] = useState(false);
+  const router = useRouter();
+  const [formId, setFormId] = useState<string | null>(propFormId);
+  const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
+  
   const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>(defaultFormData);
 
   useEffect(() => {
-    if (initialData && formId) {
+    if (initialData && propFormId) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, createdAt, updatedAt, ...dataToSet } = initialData;
       setFormData(dataToSet);
+      setFormId(propFormId);
+      setIsEditMode(true);
     } else {
-      setFormData(defaultFormData); // Reset to default if no initialData (e.g. navigating from edit to new)
+      setFormData(defaultFormData);
+      setFormId(null);
+      setIsEditMode(false);
     }
-  }, [initialData, formId]);
+  }, [initialData, propFormId]);
+  
+  const onSave = async (data: typeof formData) => {
+    if (formId) {
+      await updateAldotForm(formId, data);
+      return formId;
+    } else {
+      const newId = await saveAldotForm(data);
+      if (newId) {
+        setFormId(newId);
+        setIsEditMode(true);
+        // Replace the current URL with the edit URL without reloading the page
+        router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
+        return newId;
+      }
+    }
+    return null;
+  };
+  
+  const { isSaving, saveStatus } = useAutosave(formData, onSave, 3000);
 
   useEffect(() => {
     if (formData.date) {
@@ -99,54 +127,37 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       description: "ALDOT BC-101 form data is downloading as JSON.",
     });
   };
+  
+  const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    try {
-      if (formId && initialData) {
-        await updateAldotForm(formId, formData); 
-        toast({
-          title: "Form Updated",
-          description: `ALDOT BC-101 form (ID: ${formId}) updated successfully.`,
-        });
-      } else {
-        const savedFormId = await saveAldotForm(formData);
-        toast({
-          title: "Form Saved to Cloud",
-          description: `ALDOT BC-101 form (ID: ${savedFormId}) saved successfully.`,
-        });
-        // Optionally, reset form or redirect here. For a "create new" page:
-        // setFormData(defaultFormData); 
-      }
-    } catch (error) {
-      console.error("Failed to save/update ALDOT form:", error);
-      toast({
-        variant: "destructive",
-        title: formId ? "Update Failed" : "Save Failed",
-        description: `Could not ${formId ? 'update' : 'save'} ALDOT BC-101 form. Please check console.`,
-      });
-    } finally {
-      setIsSaving(false);
+  const renderSaveStatus = () => {
+    switch (saveStatus) {
+      case 'saving':
+        return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
+      case 'saved':
+        return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
+      default:
+        return 'Not Saved';
     }
   };
-  
-  const isEditMode = !!(formId && initialData);
-  const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
-  const buttonText = isEditMode ? "Update Form BC-101" : "Save Form BC-101";
-  const buttonIcon = isEditMode ? <Edit className="mr-2 h-4 w-4" /> : <Save className="mr-2 h-4 w-4" />;
-
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-          <ClipboardEdit className="h-7 w-7 text-primary" />
-          {cardTitle}
-        </CardTitle>
-        <CardDescription>{isEditMode ? `Editing form ID: ${formId}. Update the details below.` : "Fill all applicable fields. Save to cloud or download."}</CardDescription>
+        <div className="flex justify-between items-center">
+            <div>
+                <CardTitle className="text-2xl font-semibold flex items-center gap-2">
+                <ClipboardEdit className="h-7 w-7 text-primary" />
+                {cardTitle}
+                </CardTitle>
+                <CardDescription>{isEditMode ? `Editing form ID: ${formId}.` : "Fill all applicable fields. Changes are saved automatically."}</CardDescription>
+            </div>
+            <div className="text-sm text-muted-foreground flex items-center p-2 rounded-lg bg-muted">
+                {renderSaveStatus()}
+            </div>
+        </div>
       </CardHeader>
-      <form onSubmit={handleSubmit}>
+      <form>
         <CardContent className="space-y-8">
           {/* Section 1: Project & Date Info */}
           <div>
@@ -322,22 +333,9 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
         </CardContent>
         <CardFooter className="flex flex-col sm:flex-row justify-end gap-3">
-            <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving}>
+            <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving || !isEditMode}>
                 <Download className="mr-2 h-4 w-4" />
                 Download JSON
-            </Button>
-            <Button type="submit" className="w-full sm:w-auto" disabled={isSaving}>
-                {isSaving ? (
-                    <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
-                    </>
-                ) : (
-                    <>
-                        {buttonIcon}
-                        {buttonText}
-                    </>
-                )}
             </Button>
         </CardFooter>
       </form>
