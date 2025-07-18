@@ -218,8 +218,6 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
         return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
       case 'saved':
         return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
-      case 'idle':
-         return 'Unsaved Changes';
       default:
         return 'Not Saved';
     }
@@ -291,5 +289,3 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
 };
 
 export default FieldBookTable;
-
-    

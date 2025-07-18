@@ -30,17 +30,17 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
   }));
 
 const dataColumns = [
-    { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '', input: true },
-    { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '', input: true },
-    { key: 'length', label: 'Length (ft)', type: 'text', placeholder: '', input: true },
-    { key: 'width', label: 'Width (ft)', type: 'text', placeholder: '', input: true },
-    { key: 'sy', label: 'SY', type: 'text', placeholder: '', input: true },
-    { key: 'ticket', label: 'TICKET #', type: 'text', placeholder: '', input: true },
-    { key: 'tons', label: 'TONS', type: 'text', placeholder: '', input: true },
-    { key: 'totalTons', label: 'TOTAL TONS', type: 'text', placeholder: '', input: true },
-    { key: 'lbs', label: 'LBS', type: 'text', placeholder: '', input: true },
-    { key: 'rate', label: 'RATE (lbs/SY)', type: 'text', placeholder: '', input: true },
-    { key: 'remarks', label: 'REMARKS', type: 'text', placeholder: '', input: true },
+    { key: 'sta1', label: 'STA 1', type: 'text', placeholder: '' },
+    { key: 'sta2', label: 'STA 2', type: 'text', placeholder: '' },
+    { key: 'length', label: 'Length (ft)', type: 'text', placeholder: '' },
+    { key: 'width', label: 'Width (ft)', type: 'text', placeholder: '' },
+    { key: 'sy', label: 'SY', type: 'text', placeholder: '' },
+    { key: 'ticket', label: 'TICKET #', type: 'text', placeholder: '' },
+    { key: 'tons', label: 'TONS', type: 'text', placeholder: '' },
+    { key: 'totalTons', label: 'TOTAL TONS', type: 'text', placeholder: '' },
+    { key: 'lbs', label: 'LBS', type: 'text', placeholder: '' },
+    { key: 'rate', label: 'RATE (lbs/SY)', type: 'text', placeholder: '' },
+    { key: 'remarks', label: 'REMARKS', type: 'text', placeholder: '' },
 ];
 
 const parseStaToFeet = (sta: string): number => {
@@ -119,14 +119,17 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
     let sumOfSY = 0;
     let sumOfTons = 0;
 
-    for (let i = blockStartIndex; i <= summaryRowIndex; i++) {
-      const currentRow = mutableRows[i];
-      if (currentRow) {
-        sumOfLengths += parseFloat(currentRow.length || '0');
-        sumOfSY += parseFloat(currentRow.sy || '0');
-        sumOfTons += parseFloat(currentRow.tons || '0');
-      }
+    for (let i = blockStartIndex; i < summaryRowIndex; i++) {
+        const currentRow = mutableRows[i];
+        if (currentRow) {
+            sumOfLengths += parseFloat(currentRow.length || '0');
+            sumOfSY += parseFloat(currentRow.sy || '0');
+            sumOfTons += parseFloat(currentRow.tons || '0');
+        }
     }
+    // Include the 5th row's TONS in the total, but not its Length or SY.
+    sumOfTons += parseFloat(mutableRows[summaryRowIndex]?.tons || '0');
+
 
     summaryRow.length = sumOfLengths > 0 ? sumOfLengths.toFixed(2) : '';
     summaryRow.sy = sumOfSY > 0 ? sumOfSY.toFixed(2) : '';
@@ -265,8 +268,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
         return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
       case 'saved':
         return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
-       case 'idle':
-         return 'Unsaved Changes';
       default:
         return 'Not Saved';
     }
@@ -318,9 +319,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                     {dataColumns.map((col) => {
                       let cellValue = row[col.key as keyof FieldBookRow] || '';
                       
-                      const isCalculatedSummaryField = isSummaryRowInBlock && ['length', 'sy', 'totalTons', 'lbs', 'rate'].includes(col.key);
-                      const isSta1SummaryDisplay = isSummaryRowInBlock && col.key === 'sta1';
-
                       return (
                         <TableCell key={col.key} className="p-1">
                           <Input
@@ -329,9 +327,8 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                             onChange={(e: ChangeEvent<HTMLInputElement>) =>
                               handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                             }
-                            className={`w-full h-8 text-sm px-2 ${(isCalculatedSummaryField || isSta1SummaryDisplay) ? 'font-semibold' : ''}`}
+                            className={`w-full h-8 text-sm px-2`}
                             disabled={isSaving}
-                            readOnly={isCalculatedSummaryField || isSta1SummaryDisplay}
                           />
                         </TableCell>
                       );
@@ -350,5 +347,3 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 };
 
 export default FieldBookTableSummary;
-
-    

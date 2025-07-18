@@ -1,26 +1,32 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 
-type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+type SaveStatus = 'not-saved' | 'saving' | 'saved' | 'error';
 
 export function useAutosave<T>(
   data: T,
   onSave: (data: T) => Promise<string | null | void>,
-  delay: number = 2000
+  delay: number = 3000
 ) {
   const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('not-saved');
   const initialDataRef = useRef(data);
+  const isMounted = useRef(false);
 
-  const hasChanged = JSON.stringify(data) !== JSON.stringify(initialDataRef.current);
+  useEffect(() => {
+    // On mount, set the initial data ref.
+    initialDataRef.current = data;
+    isMounted.current = true;
+  }, []); // Runs only once on mount
 
   const debouncedSave = useDebouncedCallback(async () => {
-    if (!hasChanged) {
+    if (JSON.stringify(data) === JSON.stringify(initialDataRef.current)) {
       return;
     }
+    
     setIsSaving(true);
     setSaveStatus('saving');
     try {
@@ -36,15 +42,11 @@ export function useAutosave<T>(
   }, delay);
 
   useEffect(() => {
-    // When data changes, if it's different from the initial state,
-    // change status to idle to show "Unsaved Changes"
-    if (hasChanged) {
-        setSaveStatus('idle');
-        debouncedSave();
+    if (isMounted.current && JSON.stringify(data) !== JSON.stringify(initialDataRef.current)) {
+      setSaveStatus('not-saved');
+      debouncedSave();
     }
-  }, [data, debouncedSave, hasChanged]);
+  }, [data, debouncedSave]);
 
   return { isSaving, saveStatus };
 }
-
-    
