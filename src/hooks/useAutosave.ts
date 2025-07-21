@@ -13,38 +13,57 @@ export function useAutosave<T>(
 ) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('not-saved');
-  const initialDataRef = useRef(data);
+  
+  // Use a ref to store the last successfully saved data state.
+  // This is crucial to compare against to see if a new save is needed.
+  const lastSavedDataRef = useRef<T | null>(null);
+  
   const isMounted = useRef(false);
 
   useEffect(() => {
-    // On mount, set the initial data ref.
-    initialDataRef.current = data;
+    // On mount, we consider the initial data as the "last saved" state.
+    lastSavedDataRef.current = data;
     isMounted.current = true;
-  }, []); // Runs only once on mount
+    return () => { isMounted.current = false; };
+  }, []); // Runs only once on mount, note: `data` is not in deps array on purpose
 
-  const debouncedSave = useDebouncedCallback(async () => {
-    if (JSON.stringify(data) === JSON.stringify(initialDataRef.current)) {
+  const debouncedSave = useDebouncedCallback(async (dataToSave: T) => {
+    // Only save if there's an actual change from the last saved state.
+    if (JSON.stringify(dataToSave) === JSON.stringify(lastSavedDataRef.current)) {
       return;
     }
     
     setIsSaving(true);
     setSaveStatus('saving');
     try {
-      await onSave(data);
-      setSaveStatus('saved');
-      initialDataRef.current = data; // Update baseline after successful save
+      // The onSave function should return the new ID if one was created
+      const resultId = await onSave(dataToSave);
+      if (isMounted.current) {
+        setSaveStatus('saved');
+        // Update the baseline to the data that was just successfully saved.
+        lastSavedDataRef.current = dataToSave;
+      }
     } catch (error) {
       console.error("Autosave failed:", error);
-      setSaveStatus('error');
+      if (isMounted.current) {
+        setSaveStatus('error');
+      }
     } finally {
-      setIsSaving(false);
+      if (isMounted.current) {
+        setIsSaving(false);
+      }
     }
   }, delay);
 
   useEffect(() => {
-    if (isMounted.current && JSON.stringify(data) !== JSON.stringify(initialDataRef.current)) {
+    // This effect runs whenever the live `data` changes.
+    if (!isMounted.current) return;
+
+    // Check if the current data is different from the last *successfully saved* data.
+    if (JSON.stringify(data) !== JSON.stringify(lastSavedDataRef.current)) {
+      // If it's different, it means we have unsaved changes.
       setSaveStatus('not-saved');
-      debouncedSave();
+      debouncedSave(data);
     }
   }, [data, debouncedSave]);
 

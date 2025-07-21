@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2, Edit, CheckCircle } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit, CheckCircle, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
@@ -103,47 +103,65 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
   const router = useRouter();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
+  
+  const localDraftKey = `fieldbook_std_draft_${formId || 'new'}`;
 
-  const onSave = async (data: typeof rows) => {
+  const onSave = async (data: typeof rows): Promise<string | null> => {
     const nonEmptyRowsData = data.filter(row => 
         Object.values(row).some(val => typeof val === 'string' && val.trim() !== '')
     ).map(({id, ...rest}) => rest);
 
     if (nonEmptyRowsData.length === 0) {
-        return null;
+        return formId; // Nothing to save, but don't clear the ID
     }
     
     const payload = { rows: nonEmptyRowsData, entryType: 'standard' as const };
+    let currentId = formId;
 
-    if (formId) {
-      await updateFieldBookEntry(formId, payload, "fieldBookEntries");
-      return formId;
+    if (currentId) {
+      await updateFieldBookEntry(currentId, payload, "fieldBookEntries");
     } else {
       const newId = await saveFieldBookEntry(payload, "fieldBookEntries");
       if (newId) {
         setFormId(newId);
         setIsEditMode(true);
+        currentId = newId;
+        localStorage.removeItem(localDraftKey); // Clean up old 'new' draft
         router.replace(`/field-book/edit/${newId}`, { scroll: false });
-        return newId;
       }
     }
-    return null;
+
+    if (currentId) {
+      localStorage.removeItem(`fieldbook_std_draft_${currentId}`);
+    }
+    return currentId;
   };
   
   const { isSaving, saveStatus } = useAutosave(rows, onSave, 3000);
 
   useEffect(() => {
     if (initialData && propFormId) {
-        const mappedRows = initialData.rows.map((row, index) => ({
-            ...generateInitialRows(1)[0],
-            ...row,
-            id: index 
-        }));
-      setRows(mappedRows.length > 0 ? mappedRows : generateInitialRows(70));
+        const mappedRows = generateInitialRows(70);
+        initialData.rows.forEach((row, index) => {
+            if (index < mappedRows.length) {
+                mappedRows[index] = { ...mappedRows[index], ...row, id: index };
+            }
+        });
+      setRows(mappedRows);
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
-      setRows(generateInitialRows(70));
+      try {
+        const localDraft = localStorage.getItem(localDraftKey);
+        if (localDraft) {
+            setRows(JSON.parse(localDraft));
+        } else {
+            setRows(generateInitialRows(70));
+        }
+      } catch (e) {
+          console.warn("Could not load local draft", e);
+          setRows(generateInitialRows(70));
+      }
       setFormId(null);
       setIsEditMode(false);
     }
@@ -154,10 +172,13 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
     setRows(prevRows => {
       const newRows = [...prevRows];
       const currentRow = { ...newRows[index], [field]: value };
-      if (['sta1', 'sta2', 'width', 'tons'].includes(field)) {
-        newRows[index] = calculateRowFields(currentRow);
-      } else {
-        newRows[index] = currentRow;
+      newRows[index] = calculateRowFields(currentRow);
+      
+      // Save draft to local storage
+      try {
+        localStorage.setItem(localDraftKey, JSON.stringify(newRows));
+      } catch(e) {
+        console.warn("Could not save local draft", e);
       }
       return newRows;
     });
@@ -218,6 +239,8 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
         return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
       case 'saved':
         return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
+      case 'error':
+        return <><AlertTriangle className="mr-2 h-4 w-4 text-destructive" />Save Error</>;
       default:
         return 'Not Saved';
     }

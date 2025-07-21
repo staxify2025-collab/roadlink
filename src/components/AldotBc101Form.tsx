@@ -1,6 +1,6 @@
 
 "use client";
-import { useState, type FormEvent, type ChangeEvent, useEffect } from 'react';
+import { useState, type ChangeEvent, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -60,35 +60,54 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
   
   const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>(defaultFormData);
 
+  const localDraftKey = `aldot_form_draft_${formId || 'new'}`;
+
   useEffect(() => {
     if (initialData && propFormId) {
+      // If we have initial data from the cloud, use it.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, createdAt, updatedAt, ...dataToSet } = initialData;
       setFormData(dataToSet);
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
-      setFormData(defaultFormData);
+      // Otherwise, try to load a local draft.
+      try {
+        const localDraft = localStorage.getItem(localDraftKey);
+        if (localDraft) {
+          setFormData(JSON.parse(localDraft));
+        } else {
+          setFormData(defaultFormData);
+        }
+      } catch (e) {
+        console.warn("Could not load local draft", e);
+        setFormData(defaultFormData);
+      }
       setFormId(null);
       setIsEditMode(false);
     }
   }, [initialData, propFormId]);
   
-  const onSave = async (data: typeof formData) => {
-    if (formId) {
-      await updateAldotForm(formId, data);
-      return formId;
+  const onSave = async (data: typeof formData): Promise<string | null> => {
+    let currentId = formId;
+    if (currentId) {
+      await updateAldotForm(currentId, data);
     } else {
       const newId = await saveAldotForm(data);
       if (newId) {
         setFormId(newId);
         setIsEditMode(true);
-        // Replace the current URL with the edit URL without reloading the page
+        currentId = newId;
+        // Clean up old 'new' draft and redirect
+        localStorage.removeItem(localDraftKey); 
         router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
-        return newId;
       }
     }
-    return null;
+    // After a successful cloud save, we can remove the local draft
+    if(currentId) {
+        localStorage.removeItem(`aldot_form_draft_${currentId}`);
+    }
+    return currentId;
   };
   
   const { isSaving, saveStatus } = useAutosave(formData, onSave, 3000);
@@ -105,7 +124,16 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData((prev) => {
+        const newData = { ...prev, [name]: value };
+        // Save to local storage on every change
+        try {
+            localStorage.setItem(localDraftKey, JSON.stringify(newData));
+        } catch (error) {
+            console.warn("Could not save local draft", error);
+        }
+        return newData;
+    });
   };
 
   const handleDownload = () => {
@@ -136,6 +164,8 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
         return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
       case 'saved':
         return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
+      case 'error':
+        return <><AlertTriangle className="mr-2 h-4 w-4 text-destructive" />Save Error</>;
       default:
         return 'Not Saved';
     }

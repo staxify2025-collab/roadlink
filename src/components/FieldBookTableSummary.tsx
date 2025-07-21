@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2, Edit, CheckCircle } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit, CheckCircle, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
@@ -62,35 +62,8 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   const router = useRouter();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
-
-  const onSave = async (data: typeof rows) => {
-    const finalRowsToSave = calculateAllRows(data);
-    const nonEmptyRowsData = finalRowsToSave.filter(row =>
-      Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
-    ).map(({id, ...rest}) => rest);
-
-    if (nonEmptyRowsData.length === 0) {
-      return null;
-    }
-    
-    const payload = { rows: nonEmptyRowsData, entryType: 'summary' as const };
-
-    if (formId) {
-      await updateFieldBookEntry(formId, payload, "fieldBookSummaryEntries");
-      return formId;
-    } else {
-      const newId = await saveFieldBookEntry(payload, "fieldBookSummaryEntries");
-      if (newId) {
-        setFormId(newId);
-        setIsEditMode(true);
-        router.replace(`/field-book-summary/edit/${newId}`, { scroll: false });
-        return newId;
-      }
-    }
-    return null;
-  };
   
-  const { isSaving, saveStatus } = useAutosave(rows, onSave, 3000);
+  const localDraftKey = `fieldbook_summary_draft_${formId || 'new'}`;
 
   const calculateAllRows = useCallback((currentRows: FieldBookRow[]): FieldBookRow[] => {
     let newRows = currentRows.map(r => ({ ...r }));
@@ -104,6 +77,39 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
     }
     return newRows;
   }, []);
+
+  const onSave = async (data: typeof rows): Promise<string | null> => {
+    const finalRowsToSave = calculateAllRows(data);
+    const nonEmptyRowsData = finalRowsToSave.filter(row =>
+      Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
+    ).map(({id, ...rest}) => rest);
+
+    if (nonEmptyRowsData.length === 0) {
+      return formId;
+    }
+    
+    const payload = { rows: nonEmptyRowsData, entryType: 'summary' as const };
+    let currentId = formId;
+
+    if (currentId) {
+      await updateFieldBookEntry(currentId, payload, "fieldBookSummaryEntries");
+    } else {
+      const newId = await saveFieldBookEntry(payload, "fieldBookSummaryEntries");
+      if (newId) {
+        setFormId(newId);
+        setIsEditMode(true);
+        currentId = newId;
+        localStorage.removeItem(localDraftKey);
+        router.replace(`/field-book-summary/edit/${newId}`, { scroll: false });
+      }
+    }
+    if (currentId) {
+        localStorage.removeItem(`fieldbook_summary_draft_${currentId}`);
+    }
+    return currentId;
+  };
+  
+  const { isSaving, saveStatus } = useAutosave(rows, onSave, 3000);
 
   const calculateAndUpdateBlockSummary = (currentRows: FieldBookRow[], blockStartIndex: number): FieldBookRow[] => {
     const mutableRows = [...currentRows];
@@ -199,6 +205,11 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
       const blockStartIndex = Math.floor(rowIndex / 5) * 5;
       newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex);
       
+      try {
+        localStorage.setItem(localDraftKey, JSON.stringify(newRows));
+      } catch (e) {
+        console.warn("Could not save local draft", e);
+      }
       return newRows;
     });
   };
@@ -215,7 +226,17 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
-      setRows(generateInitialRows(70));
+        try {
+            const localDraft = localStorage.getItem(localDraftKey);
+            if(localDraft) {
+                setRows(JSON.parse(localDraft));
+            } else {
+                 setRows(generateInitialRows(70));
+            }
+        } catch(e) {
+            console.warn("Could not load local draft", e);
+            setRows(generateInitialRows(70));
+        }
       setFormId(null);
       setIsEditMode(false);
     }
@@ -268,6 +289,8 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
         return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
       case 'saved':
         return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
+      case 'error':
+        return <><AlertTriangle className="mr-2 h-4 w-4 text-destructive" />Save Error</>;
       default:
         return 'Not Saved';
     }
