@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, type ChangeEvent, type FC, useEffect, useCallback } from 'react';
 import { Input } from '@/components/ui/input';
@@ -12,6 +11,7 @@ import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreSe
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 import { useAutosave } from '@/hooks/useAutosave';
 import { useRouter } from 'next/navigation';
+import { Label } from './ui/label';
 
 const generateInitialRows = (count: number): FieldBookRow[] =>
   Array(count).fill(null).map((_, index) => ({
@@ -57,6 +57,7 @@ interface FieldBookTableSummaryProps {
 }
 
 const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = null, formId: propFormId = null }) => {
+  const [projectName, setProjectName] = useState('');
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
   const { toast } = useToast();
   const router = useRouter();
@@ -64,6 +65,8 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   
   const localDraftKey = `fieldbook_summary_draft_${formId || 'new'}`;
+  
+  const fullData = { projectName, rows };
 
   const calculateAllRows = useCallback((currentRows: FieldBookRow[]): FieldBookRow[] => {
     let newRows = currentRows.map(r => ({ ...r }));
@@ -78,17 +81,17 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
     return newRows;
   }, []);
 
-  const onSave = async (data: typeof rows): Promise<string | null> => {
-    const finalRowsToSave = calculateAllRows(data);
+  const onSave = async (data: typeof fullData): Promise<string | null> => {
+    const finalRowsToSave = calculateAllRows(data.rows);
     const nonEmptyRowsData = finalRowsToSave.filter(row =>
       Object.values(row).some(val => typeof val === 'string' && val.trim() !== '' && val !== '0.00' && val !== '0')
     ).map(({id, ...rest}) => rest);
 
-    if (nonEmptyRowsData.length === 0) {
+    if (nonEmptyRowsData.length === 0 && !data.projectName) {
       return formId;
     }
     
-    const payload = { rows: nonEmptyRowsData, entryType: 'summary' as const };
+    const payload = { projectName: data.projectName, rows: nonEmptyRowsData, entryType: 'summary' as const };
     let currentId = formId;
 
     if (currentId) {
@@ -109,7 +112,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
     return currentId;
   };
   
-  const { isSaving, saveStatus } = useAutosave(rows, onSave, 3000);
+  const { isSaving, saveStatus, forceSave } = useAutosave(fullData, onSave, 3000);
 
   const calculateAndUpdateBlockSummary = (currentRows: FieldBookRow[], blockStartIndex: number): FieldBookRow[] => {
     const mutableRows = [...currentRows];
@@ -206,13 +209,33 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
       newRows = calculateAndUpdateBlockSummary(newRows, blockStartIndex);
       
       try {
-        localStorage.setItem(localDraftKey, JSON.stringify(newRows));
+        localStorage.setItem(localDraftKey, JSON.stringify({projectName, rows: newRows}));
       } catch (e) {
         console.warn("Could not save local draft", e);
       }
       return newRows;
     });
   };
+
+  const handleProjectNameChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const newProjectName = e.target.value;
+    setProjectName(newProjectName);
+    try {
+        localStorage.setItem(localDraftKey, JSON.stringify({ projectName: newProjectName, rows }));
+      } catch(e) {
+        console.warn("Could not save local draft", e);
+      }
+  }
+
+  const handleManualSave = async () => {
+    const result = await forceSave();
+    if (result === 'saved') {
+        toast({ title: "Saved!", description: "Field book summary has been successfully saved." });
+    } else if (result === 'error') {
+        toast({ variant: 'destructive', title: "Save Error", description: "Could not save the field book summary." });
+    }
+  };
+
 
   useEffect(() => {
     if (initialData && propFormId) {
@@ -223,19 +246,24 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
         }
       });
       setRows(calculateAllRows(mappedRows));
+      setProjectName(initialData.projectName || '');
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
         try {
             const localDraft = localStorage.getItem(localDraftKey);
             if(localDraft) {
-                setRows(JSON.parse(localDraft));
+                const draftData = JSON.parse(localDraft);
+                setRows(draftData.rows || generateInitialRows(70));
+                setProjectName(draftData.projectName || '');
             } else {
                  setRows(generateInitialRows(70));
+                 setProjectName('');
             }
         } catch(e) {
             console.warn("Could not load local draft", e);
             setRows(generateInitialRows(70));
+            setProjectName('');
         }
       setFormId(null);
       setIsEditMode(false);
@@ -300,7 +328,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   return (
     <Card className="shadow-lg">
       <CardHeader>
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="flex-grow">
             <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
             <CardDescription>{cardDescription}</CardDescription>
@@ -309,6 +337,10 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
              <div className="text-sm text-muted-foreground flex items-center p-2 rounded-lg bg-muted h-9">
                 {renderSaveStatus()}
             </div>
+            <Button onClick={handleManualSave} variant="default" size="sm" disabled={isSaving}>
+              <Save className="mr-0 sm:mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Save Manually</span>
+            </Button>
             <Button onClick={recalculateAllDataRows} variant="outline" size="sm" title="Recalculate all summaries" disabled={isSaving}>
               <RefreshCw className="mr-0 sm:mr-2 h-4 w-4" />
               <span className="hidden sm:inline">Recalculate</span>
@@ -318,6 +350,18 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
               <span className="hidden sm:inline">Export CSV</span>
             </Button>
           </div>
+        </div>
+         <div className="mt-4">
+            <Label htmlFor="projectName">Project Name/Number</Label>
+            <Input 
+                id="projectName" 
+                name="projectName" 
+                value={projectName} 
+                onChange={handleProjectNameChange} 
+                placeholder="Enter project name to group entries"
+                className="max-w-md"
+                required 
+            />
         </div>
       </CardHeader>
       <CardContent>

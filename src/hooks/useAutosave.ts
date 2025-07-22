@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 
 type SaveStatus = 'not-saved' | 'saving' | 'saved' | 'error';
@@ -10,8 +9,16 @@ type SaveStatus = 'not-saved' | 'saving' | 'saved' | 'error';
 const getStableJson = (data: any): string => {
   if (data === undefined) return 'undefined';
   if (data === null) return 'null';
-  // Sort object keys for a consistent string representation
-  return JSON.stringify(data, Object.keys(data).sort());
+  if (typeof data !== 'object') return JSON.stringify(data);
+
+  const sortedData = Object.keys(data)
+    .sort()
+    .reduce((acc, key) => {
+      acc[key] = data[key];
+      return acc;
+    }, {} as any);
+  
+  return JSON.stringify(sortedData);
 };
 
 
@@ -23,18 +30,44 @@ export function useAutosave<T>(
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('not-saved');
   
-  const lastSavedDataRef = useRef<T | null>(null);
+  const lastSavedDataRef = useRef<string | null>(null);
   const isMounted = useRef(false);
 
   useEffect(() => {
-    lastSavedDataRef.current = data;
     isMounted.current = true;
+    lastSavedDataRef.current = getStableJson(data);
     return () => { isMounted.current = false; };
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const forceSave = useCallback(async () => {
+    debouncedSave.cancel();
+    setIsSaving(true);
+    setSaveStatus('saving');
+    try {
+      await onSave(data);
+      if (isMounted.current) {
+        setSaveStatus('saved');
+        lastSavedDataRef.current = getStableJson(data);
+        return 'saved';
+      }
+    } catch (error) {
+      console.error("Manual save failed:", error);
+      if (isMounted.current) {
+        setSaveStatus('error');
+        return 'error';
+      }
+    } finally {
+      if (isMounted.current) {
+        setIsSaving(false);
+      }
+    }
+    return 'error';
+  }, [onSave, data, debouncedSave]);
+
   const debouncedSave = useDebouncedCallback(async (dataToSave: T) => {
-    // Use the stable JSON comparison
-    if (getStableJson(dataToSave) === getStableJson(lastSavedDataRef.current)) {
+    const dataJson = getStableJson(dataToSave);
+    if (dataJson === lastSavedDataRef.current) {
       return;
     }
     
@@ -44,7 +77,7 @@ export function useAutosave<T>(
       await onSave(dataToSave);
       if (isMounted.current) {
         setSaveStatus('saved');
-        lastSavedDataRef.current = dataToSave;
+        lastSavedDataRef.current = dataJson;
       }
     } catch (error) {
       console.error("Autosave failed:", error);
@@ -61,12 +94,11 @@ export function useAutosave<T>(
   useEffect(() => {
     if (!isMounted.current) return;
 
-    // Use the stable JSON comparison
-    if (getStableJson(data) !== getStableJson(lastSavedDataRef.current)) {
+    if (getStableJson(data) !== lastSavedDataRef.current) {
       setSaveStatus('not-saved');
       debouncedSave(data);
     }
   }, [data, debouncedSave]);
 
-  return { isSaving, saveStatus };
+  return { isSaving, saveStatus, forceSave };
 }

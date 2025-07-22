@@ -1,4 +1,3 @@
-
 "use client";
 import { useState, type ChangeEvent, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
@@ -116,7 +115,23 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     }
   };
   
-  const { isSaving, saveStatus } = useAutosave(formData, onSave, 3000);
+  const { isSaving, saveStatus, forceSave } = useAutosave(formData, onSave, 3000);
+
+  const handleManualSave = async () => {
+    const result = await forceSave();
+    if (result === 'saved') {
+      toast({
+        title: "Saved!",
+        description: "Form data has been successfully saved to the cloud.",
+      });
+    } else if (result === 'error') {
+       toast({
+        variant: 'destructive',
+        title: "Save Error",
+        description: "Could not save the form to the cloud. Your data is saved locally.",
+      });
+    }
+  }
 
   useEffect(() => {
     if (formData.date) {
@@ -370,6 +385,10 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
         </CardContent>
         <CardFooter className="flex flex-col sm:flex-row justify-end gap-3">
+             <Button type="button" onClick={handleManualSave} disabled={isSaving}>
+                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Save Manually
+            </Button>
             <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving || !isEditMode}>
                 <Download className="mr-2 h-4 w-4" />
                 Download JSON

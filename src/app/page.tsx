@@ -1,20 +1,26 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
   {
     title: 'Project Dashboard',
-    description: 'View recent Field Book entries and ALDOT BC-101 forms.',
+    description: 'View all forms and photos, organized by project name.',
     href: '/dashboard',
     icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Defect Reports (Photo & Notes)',
-    description: 'Capture photos of defects, add notes, and save reports.',
+    description: 'Capture photos of specific defects and save individual reports.',
     href: '/reports',
     icon: <Camera className="h-8 w-8 text-primary" />,
+  },
+    {
+    title: 'Project Photos',
+    description: 'Capture and save multiple photos associated with a specific project.',
+    href: '/project-photos',
+    icon: <Image className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Field Book',

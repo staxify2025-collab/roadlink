@@ -1,20 +1,7 @@
-
 'use server';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry, DefectReportData, DefectReportDocument, DashboardDefectReportEntry } from '@/types/forms';
-
-// Helper to convert Timestamps to Dates for form population if needed, though usually forms take strings/numbers
-// For now, forms handle Timestamps by just taking other fields. If Date objects were needed for date pickers from Firestore data:
-// const convertTimestamps = (data: any) => {
-//   const newData = { ...data };
-//   for (const key in newData) {
-//     if (newData[key] instanceof Timestamp) {
-//       newData[key] = newData[key].toDate();
-//     }
-//   }
-//   return newData;
-// };
+import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry, DefectReportData, DefectReportDocument, DashboardDefectReportEntry, ProjectPhotoReportData, ProjectPhotoReportDocument, DashboardProjectPhotoReportEntry, FieldBookEntryData, DashboardEntry } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -22,14 +9,12 @@ export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'create
   try {
     const dataToSave = {
       ...formData,
-      // Ensure date is a consistent timestamp, assuming UTC
       date: formData.date ? Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) : serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
 
     const docRef = await addDoc(collection(db, "aldotForms"), dataToSave);
-    console.log("ALDOT Form Document written with ID: ", docRef.id);
     return docRef.id;
   } catch (e) {
     console.error("Error adding ALDOT form document: ", e);
@@ -42,12 +27,10 @@ export async function updateAldotForm(id: string, formData: Partial<Omit<AldotFo
     const formDocRef = doc(db, "aldotForms", id);
     const dataToUpdate = {
         ...formData,
-        // Ensure date is a consistent timestamp if it's being updated
-        ...(formData.date && { date: Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) }),
+        ...(formData.date && typeof formData.date === 'string' && { date: Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) }),
         updatedAt: serverTimestamp()
     };
     await updateDoc(formDocRef, dataToUpdate);
-    console.log("ALDOT Form Document updated with ID: ", id);
   } catch (e) {
     console.error("Error updating ALDOT form document: ", e);
     throw new Error("Failed to update ALDOT form in Firestore.");
@@ -60,7 +43,6 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const data = docSnap.data();
-            // Convert Firestore Timestamp back to a 'yyyy-MM-dd' string for the form input
             const formDate = data.date instanceof Timestamp ? data.date.toDate().toISOString().split('T')[0] : data.date;
 
             return { 
@@ -69,7 +51,6 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
                 date: formDate,
             } as AldotFormData;
         } else {
-            console.log("No such ALDOT form document!");
             return null;
         }
     } catch (e) {
@@ -78,63 +59,17 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
     }
 }
 
-export async function getRecentAldotForms(count: number = 20): Promise<DashboardAldotFormEntry[]> {
-  try {
-    const formsCollection = collection(db, "aldotForms");
-    const q = query(formsCollection, orderBy("updatedAt", "desc"), limit(count));
-    const querySnapshot = await getDocs(q);
-    
-    const forms: DashboardAldotFormEntry[] = [];
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      // Convert timestamp to a readable date string for the dashboard
-      const displayDate = data.date instanceof Timestamp ? data.date.toDate().toLocaleDateString('en-US') : 'N/A';
-
-      forms.push({
-        id: doc.id,
-        projectName: data.projectName || 'N/A',
-        date: displayDate, 
-        inspectorName: data.inspectorName || 'N/A',
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt,
-      });
-    });
-    return forms;
-  } catch (e) {
-    console.error("Error fetching recent ALDOT forms: ", e);
-    throw new Error("Failed to fetch ALDOT forms from Firestore.");
-  }
-}
-
-export async function deleteAldotForm(id: string): Promise<void> {
-    try {
-        await deleteDoc(doc(db, "aldotForms", id));
-        console.log("ALDOT Form document deleted with ID: ", id);
-    } catch (e) {
-        console.error("Error deleting ALDOT form document: ", e);
-        throw new Error("Failed to delete ALDOT form from Firestore.");
-    }
-}
-
-
 // --- Field Book Entries (Original and Summary) ---
 export async function saveFieldBookEntry(
-  entryData: { rows: Omit<FieldBookRow, 'id'>[], entryType: 'standard' | 'summary' }, // Omit client-side id from rows
+  entryData: Partial<FieldBookEntryData>,
   collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"
 ): Promise<string> {
   try {
-    // Rows are already pre-processed (non-empty, id omitted) by the calling component
-    if (entryData.rows.length === 0) {
-        throw new Error("Cannot save an empty field book entry.");
-    }
-
     const docRef = await addDoc(collection(db, collectionName), {
-      rows: entryData.rows, // Save rows without client-side id
-      entryType: entryData.entryType,
+      ...entryData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
-    console.log(`Field Book Entry Document written to ${collectionName} with ID: `, docRef.id);
     return docRef.id;
   } catch (e) {
     console.error(`Error adding Field Book Entry document to ${collectionName}: `, e);
@@ -144,21 +79,15 @@ export async function saveFieldBookEntry(
 
 export async function updateFieldBookEntry(
   id: string,
-  entryData: { rows: Omit<FieldBookRow, 'id'>[], entryType: 'standard' | 'summary' }, // Omit client-side id from rows
+  entryData: Partial<FieldBookEntryData>,
   collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"
 ): Promise<void> {
   try {
-    // Rows are already pre-processed by the calling component
-    if (entryData.rows.length === 0) {
-        throw new Error("Cannot update with an empty field book entry.");
-    }
     const entryDocRef = doc(db, collectionName, id);
     await updateDoc(entryDocRef, {
-        rows: entryData.rows, // Save rows without client-side id
-        entryType: entryData.entryType, // Though entryType typically doesn't change
+        ...entryData,
         updatedAt: serverTimestamp()
     });
-    console.log(`Field Book Entry document in ${collectionName} updated with ID: `, id);
   } catch (e) {
     console.error(`Error updating Field Book Entry document in ${collectionName}: `, e);
     throw new Error(`Failed to update Field Book Entry in Firestore collection ${collectionName}.`);
@@ -173,76 +102,18 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
             const data = docSnap.data();
              return { 
                 id: docSnap.id, 
-                rows: data.rows || [], // Ensure rows is always an array
+                rows: data.rows || [],
+                projectName: data.projectName,
                 createdAt: data.createdAt,
                 updatedAt: data.updatedAt,
                 entryType: data.entryType,
             } as FieldBookEntryDocument;
         } else {
-            console.log(`No such Field Book document in ${collectionName}!`);
             return null;
         }
     } catch (e) {
         console.error(`Error fetching Field Book entry by ID from ${collectionName}: `, e);
         throw new Error(`Failed to fetch Field Book entry from Firestore collection ${collectionName}.`);
-    }
-}
-
-export async function getRecentFieldBookEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
-  try {
-    const entriesCollection = collection(db, "fieldBookEntries"); 
-    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count));
-    const querySnapshot = await getDocs(q);
-    
-    const entries: DashboardFieldBookEntry[] = [];
-    querySnapshot.forEach((doc) => {
-      const data = doc.data() as FieldBookEntryDocument;
-      entries.push({
-        id: doc.id,
-        createdAt: data.createdAt, 
-        updatedAt: data.updatedAt,
-        rows: data.rows || [], 
-        entryType: 'standard',
-      });
-    });
-    return entries;
-  } catch (e) {
-    console.error("Error fetching recent Standard Field Book entries: ", e);
-    throw new Error("Failed to fetch Standard Field Book entries from Firestore.");
-  }
-}
-
-export async function getRecentFieldBookSummaryEntries(count: number = 20): Promise<DashboardFieldBookEntry[]> {
-  try {
-    const entriesCollection = collection(db, "fieldBookSummaryEntries");
-    const q = query(entriesCollection, orderBy("updatedAt", "desc"), limit(count));
-    const querySnapshot = await getDocs(q);
-    
-    const entries: DashboardFieldBookEntry[] = [];
-    querySnapshot.forEach((doc) => {
-      const data = doc.data() as FieldBookEntryDocument;
-      entries.push({
-        id: doc.id,
-        createdAt: data.createdAt, 
-        updatedAt: data.updatedAt,
-        rows: data.rows || [],
-        entryType: 'summary',
-      });
-    });
-    return entries;
-  } catch (e) {
-    console.error("Error fetching recent Field Book Summary entries: ", e);
-    throw new Error("Failed to fetch Field Book Summary entries from Firestore.");
-  }
-}
-
-export async function deleteFieldBookEntry(id: string, collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"): Promise<void> {
-    try {
-        await deleteDoc(doc(db, collectionName, id));
-        console.log(`Field Book Entry document in ${collectionName} deleted with ID: `, id);
-    } catch (e) {
-        console.error(`Error deleting Field Book entry document from ${collectionName}: `, e);
-        throw new Error(`Failed to delete Field Book entry from Firestore collection ${collectionName}.`);
     }
 }
 
@@ -289,29 +160,109 @@ export async function getDefectReportById(id: string): Promise<DefectReportDocum
     }
 }
 
-export async function getRecentDefectReports(count: number = 20): Promise<DashboardDefectReportEntry[]> {
+// --- Project Photos ---
+export async function saveProjectPhotoReport(reportData: ProjectPhotoReportData): Promise<string> {
     try {
-      const reportsCollection = collection(db, "defectReports");
-      const q = query(reportsCollection, orderBy("updatedAt", "desc"), limit(count));
-      const querySnapshot = await getDocs(q);
-      
-      const reports: DashboardDefectReportEntry[] = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        reports.push({
-          id: doc.id,
-          title: data.title || 'Untitled Report',
-          reportDate: data.reportDate, 
-          inspectorName: data.inspectorName || 'N/A',
-          attachmentCount: data.attachments?.length || 0,
-          createdAt: data.createdAt,
-          updatedAt: data.updatedAt,
-        });
+      const docRef = await addDoc(collection(db, "projectPhotoReports"), {
+        ...reportData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
-      return reports;
+      return docRef.id;
     } catch (e) {
-      console.error("Error fetching recent defect reports: ", e);
-      throw new Error("Failed to fetch defect reports from Firestore.");
+      console.error("Error adding Project Photo Report document: ", e);
+      throw new Error("Failed to save Project Photo Report to Firestore.");
     }
-  }
+}
 
+export async function updateProjectPhotoReport(id: string, reportData: Partial<ProjectPhotoReportData>): Promise<void> {
+    try {
+        const reportDocRef = doc(db, "projectPhotoReports", id);
+        await updateDoc(reportDocRef, {
+            ...reportData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating Project Photo Report document: ", e);
+        throw new Error("Failed to update Project Photo Report in Firestore.");
+    }
+}
+
+export async function getProjectPhotoReportById(id: string): Promise<ProjectPhotoReportDocument | null> {
+    try {
+        const docRef = doc(db, "projectPhotoReports", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as ProjectPhotoReportDocument;
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error fetching Project Photo Report by ID: ", e);
+        throw new Error("Failed to fetch Project Photo Report from Firestore.");
+    }
+}
+
+
+// --- AGGREGATED DASHBOARD FETCH ---
+export async function getAllEntriesGroupedByProject(): Promise<Record<string, DashboardEntry[]>> {
+    const collectionsToFetch = [
+        { name: "aldotForms", type: "ALDOT BC-101" as const },
+        { name: "fieldBookEntries", type: "Field Book" as const },
+        { name: "fieldBookSummaryEntries", type: "Field Book" as const },
+        { name: "defectReports", type: "Defect Report" as const },
+        { name: "projectPhotoReports", type: "Project Photos" as const },
+    ];
+
+    const allEntries: DashboardEntry[] = [];
+
+    for (const { name, type } of collectionsToFetch) {
+        const collRef = collection(db, name);
+        const q = query(collRef, orderBy("updatedAt", "desc"), limit(100)); // Fetch a reasonable number
+        const snapshot = await getDocs(q);
+        
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            let entry: DashboardEntry | null = null;
+            
+            if (type === 'ALDOT BC-101') {
+                const displayDate = data.date instanceof Timestamp ? data.date.toDate().toLocaleDateString('en-US') : 'N/A';
+                entry = { ...data, id: doc.id, type, date: displayDate } as DashboardEntry;
+            } else if (type === 'Field Book') {
+                entry = { ...data, id: doc.id, type } as DashboardEntry;
+            } else if (type === 'Defect Report') {
+                entry = { ...data, id: doc.id, type, attachmentCount: data.attachments?.length || 0 } as DashboardEntry;
+            } else if (type === 'Project Photos') {
+                entry = { ...data, id: doc.id, type, attachmentCount: data.attachments?.length || 0 } as DashboardEntry;
+            }
+
+            if (entry) {
+                allEntries.push(entry);
+            }
+        });
+    }
+    
+    // Group by project name
+    const grouped: Record<string, DashboardEntry[]> = {};
+    for (const entry of allEntries) {
+        const projectName = entry.projectName || "Uncategorized";
+        if (!grouped[projectName]) {
+            grouped[projectName] = [];
+        }
+        grouped[projectName].push(entry);
+    }
+
+    // Sort entries within each project group by date
+    for(const projectName in grouped) {
+        grouped[projectName].sort((a, b) => {
+            const dateA = a.updatedAt || a.createdAt;
+            const dateB = b.updatedAt || b.createdAt;
+            if (dateA instanceof Timestamp && dateB instanceof Timestamp) {
+                return dateB.toMillis() - dateA.toMillis();
+            }
+            return new Date(dateB as Date).getTime() - new Date(dateA as Date).getTime();
+        });
+    }
+
+    return grouped;
+}

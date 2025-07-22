@@ -13,6 +13,7 @@ import type { MediaAttachment, DefectReportData, DefectReportDocument } from '@/
 import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { saveDefectReport, updateDefectReport } from '@/services/firestoreService';
+import { useRouter } from 'next/navigation';
 
 interface DefectReportSectionProps {
   initialData?: DefectReportDocument | null;
@@ -23,6 +24,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const [title, setTitle] = useState('');
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [inspectorName, setInspectorName] = useState('');
+  const [projectName, setProjectName] = useState('');
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   
   const [error, setError] = useState<string | null>(null);
@@ -32,12 +34,14 @@ export default function DefectReportSection({ initialData = null, formId = null 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     if (initialData && formId) {
       setTitle(initialData.title);
       setReportDate(initialData.reportDate.split('T')[0]);
       setInspectorName(initialData.inspectorName);
+      setProjectName(initialData.projectName || '');
       const mappedAttachments: MediaAttachment[] = initialData.attachments.map(att => ({
         ...att,
         id: crypto.randomUUID(),
@@ -142,8 +146,8 @@ export default function DefectReportSection({ initialData = null, formId = null 
   };
   
   const handleSaveReport = async () => {
-    if (!title || !reportDate || !inspectorName) {
-      setError("Please fill in all required report details (Title, Date, Inspector Name).");
+    if (!title || !reportDate || !inspectorName || !projectName) {
+      setError("Please fill in all required report details (Project Name, Title, Date, Inspector Name).");
       return;
     }
     const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || (att.storagePath && att.storagePath.startsWith('https://')));
@@ -161,6 +165,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
       title,
       reportDate,
       inspectorName,
+      projectName,
       attachments: attachmentsForFirestore
     };
 
@@ -171,6 +176,7 @@ export default function DefectReportSection({ initialData = null, formId = null 
       } else {
         const newId = await saveDefectReport(reportData);
         toast({ title: "Report Saved", description: "Your new defect report has been saved." });
+        router.push(`/reports/edit/${newId}`);
       }
     } catch (err) {
       console.error("Failed to save report:", err);
@@ -203,6 +209,10 @@ export default function DefectReportSection({ initialData = null, formId = null 
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
+                <Label htmlFor="projectName">Project Name</Label>
+                <Input id="projectName" value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g., Main St. Repaving" required />
+            </div>
+            <div className="space-y-2">
                 <Label htmlFor="title">Report Title</Label>
                 <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g., Pothole on Main St." required />
             </div>
@@ -210,10 +220,10 @@ export default function DefectReportSection({ initialData = null, formId = null 
                 <Label htmlFor="inspectorName">Inspector Name</Label>
                 <Input id="inspectorName" value={inspectorName} onChange={(e) => setInspectorName(e.target.value)} placeholder="Your Name" required />
             </div>
-        </div>
-         <div className="space-y-2">
-            <Label htmlFor="reportDate">Report Date</Label>
-            <Input id="reportDate" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} required />
+             <div className="space-y-2">
+                <Label htmlFor="reportDate">Report Date</Label>
+                <Input id="reportDate" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} required />
+            </div>
         </div>
 
         <Card>
