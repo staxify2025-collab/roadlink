@@ -12,6 +12,7 @@ import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreSe
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 import { useRouter } from 'next/navigation';
 import { Label } from '@/components/ui/label';
+import SimpleCalculator from './SimpleCalculator';
 
 const generateInitialRows = (count: number): FieldBookRow[] => 
   Array(count).fill(null).map((_, index) => ({
@@ -225,80 +226,83 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
   const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. Calculations are automatic. Click Save when done.";
   
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="flex-grow">
-            <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
-            <CardDescription>{cardDescription}</CardDescription>
+    <div className="space-y-6">
+      <SimpleCalculator />
+      <Card className="shadow-lg">
+        <CardHeader>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="flex-grow">
+              <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
+              <CardDescription>{cardDescription}</CardDescription>
+            </div>
           </div>
-        </div>
-        <div className="mt-4">
-            <Label htmlFor="projectName">Project Name/Number</Label>
-            <Input 
-                id="projectName" 
-                name="projectName" 
-                value={projectName} 
-                onChange={handleProjectNameChange} 
-                placeholder="Enter project name to group entries"
-                className="max-w-md"
-                required 
-            />
-        </div>
-      </CardHeader>
-      <CardContent>
-        <ScrollArea className="w-full rounded-md border">
-          <Table className="whitespace-nowrap">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[50px] sticky left-0 bg-card z-10">Row</TableHead>
-                {columns.map((col) => (
-                  <TableHead key={col.key} className="min-w-[100px] px-2 text-center">{col.label}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, rowIndex) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-medium sticky left-0 bg-card z-10">{rowIndex + 1}</TableCell>
+          <div className="mt-4">
+              <Label htmlFor="projectName">Project Name/Number</Label>
+              <Input 
+                  id="projectName" 
+                  name="projectName" 
+                  value={projectName} 
+                  onChange={handleProjectNameChange} 
+                  placeholder="Enter project name to group entries"
+                  className="max-w-md"
+                  required 
+              />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <ScrollArea className="w-full rounded-md border">
+            <Table className="whitespace-nowrap">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50px] sticky left-0 bg-card z-10">Row</TableHead>
                   {columns.map((col) => (
-                    <TableCell key={col.key} className="p-1">
-                      <Input
-                        type={col.type || "text"}
-                        value={row[col.key as keyof Omit<FieldBookRow, 'id'>]}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                          handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
-                        }
-                        readOnly={!col.input}
-                        className={`w-full h-8 text-sm px-2 ${!col.input ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
-                        placeholder={col.placeholder || ''}
-                        disabled={isSaving}
-                      />
-                    </TableCell>
+                    <TableHead key={col.key} className="min-w-[100px] px-2 text-center">{col.label}</TableHead>
                   ))}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ScrollBar orientation="horizontal" />
-          <ScrollBar orientation="vertical" />
-        </ScrollArea>
-      </CardContent>
-      <CardFooter className="flex flex-col sm:flex-row justify-end gap-3 pt-6">
-        <Button onClick={handleSave} variant="default" disabled={isSaving}>
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {isEditMode ? 'Save & Update' : 'Save Entry'}
-        </Button>
-        <Button onClick={recalculateAllRows} variant="outline" title="Recalculate all rows" disabled={isSaving}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Recalculate
-        </Button>
-        <Button onClick={exportToCSV} variant="outline" disabled={isSaving || !isEditMode}>
-            <Download className="mr-2 h-4 w-4" />
-            Export CSV
-        </Button>
-      </CardFooter>
-    </Card>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, rowIndex) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium sticky left-0 bg-card z-10">{rowIndex + 1}</TableCell>
+                    {columns.map((col) => (
+                      <TableCell key={col.key} className="p-1">
+                        <Input
+                          type={col.type || "text"}
+                          value={row[col.key as keyof Omit<FieldBookRow, 'id'>]}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
+                          }
+                          readOnly={!col.input}
+                          className={`w-full h-8 text-sm px-2 ${!col.input ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
+                          placeholder={col.placeholder || ''}
+                          disabled={isSaving}
+                        />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <ScrollBar orientation="horizontal" />
+            <ScrollBar orientation="vertical" />
+          </ScrollArea>
+        </CardContent>
+        <CardFooter className="flex flex-col sm:flex-row justify-end gap-3 pt-6">
+          <Button onClick={handleSave} variant="default" disabled={isSaving}>
+              {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              {isEditMode ? 'Save & Update' : 'Save Entry'}
+          </Button>
+          <Button onClick={recalculateAllRows} variant="outline" title="Recalculate all rows" disabled={isSaving}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Recalculate
+          </Button>
+          <Button onClick={exportToCSV} variant="outline" disabled={isSaving || !isEditMode}>
+              <Download className="mr-2 h-4 w-4" />
+              Export CSV
+          </Button>
+        </CardFooter>
+      </Card>
+    </div>
   );
 };
 
