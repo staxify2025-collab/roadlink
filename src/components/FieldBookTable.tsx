@@ -31,8 +31,8 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
   }));
 
 const columns = [
-  { key: 'sta1', label: 'STA 1', editable: true, type: 'text', placeholder: 'e.g. 12+34' },
-  { key: 'sta2', label: 'STA 2', editable: true, type: 'text', placeholder: 'e.g. 14+56' },
+  { key: 'sta1', label: 'STA 1', editable: true, type: 'text' },
+  { key: 'sta2', label: 'STA 2', editable: true, type: 'text' },
   { key: 'length', label: 'Length (ft)', editable: false, type: 'text' },
   { key: 'width', label: 'Width (ft)', editable: true, type: 'number' },
   { key: 'sy', label: 'SY', editable: false, type: 'text' },
