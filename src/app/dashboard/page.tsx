@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown } from 'lucide-react';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { 
     getRecentAldotForms, 
     getRecentFieldBookEntries,
@@ -19,19 +20,28 @@ import { useRouter } from 'next/navigation';
 
 const formatDateSafe = (timestamp: any): string => {
   if (!timestamp) return 'N/A';
-  try {
-    if (timestamp.toDate && typeof timestamp.toDate === 'function') {
-      return format(timestamp.toDate(), 'MM/dd/yyyy hh:mm a');
-    }
-    const date = new Date(timestamp);
-    if (!isNaN(date.getTime())) {
-      return format(date, 'MM/dd/yyyy hh:mm a');
-    }
-    return 'Invalid Date';
-  } catch (error) {
-    console.error("Error formatting date:", error, "Original value:", timestamp);
-    return 'Error Date';
+  // Check for Firestore Timestamp
+  if (timestamp.toDate && typeof timestamp.toDate === 'function') {
+    return format(timestamp.toDate(), 'MM/dd/yyyy hh:mm a');
   }
+  // Check for string date from dashboard fetch
+  if (typeof timestamp === 'string') {
+      const date = new Date(timestamp);
+      if (!isNaN(date.getTime())) {
+          // If it's a date string like '7/19/2024', just return it.
+          // If it's a full ISO string, format it.
+          if (timestamp.includes('T')) {
+             return format(date, 'MM/dd/yyyy hh:mm a');
+          }
+          return timestamp;
+      }
+  }
+  // Fallback for Date objects
+  const date = new Date(timestamp);
+  if (!isNaN(date.getTime())) {
+    return format(date, 'MM/dd/yyyy hh:mm a');
+  }
+  return 'Invalid Date';
 };
 
 export default function DashboardPage() {
@@ -191,7 +201,7 @@ export default function DashboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Saved At</TableHead>
+                      <TableHead>Last Saved</TableHead>
                       <TableHead>Project Name</TableHead>
                       <TableHead>Form Date</TableHead>
                       <TableHead>Inspector</TableHead>
@@ -233,7 +243,7 @@ export default function DashboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Saved At</TableHead>
+                      <TableHead>Last Saved</TableHead>
                       <TableHead>Total Rows</TableHead>
                        <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -271,7 +281,7 @@ export default function DashboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Saved At</TableHead>
+                      <TableHead>Last Saved</TableHead>
                       <TableHead>Total Rows</TableHead>
                        <TableHead className="text-right">Actions</TableHead>
                     </TableRow>

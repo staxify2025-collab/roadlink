@@ -34,7 +34,7 @@ export interface FieldBookEntryDocument extends FieldBookEntryData {
 export interface AldotFormData {
   id?: string; // Firestore document ID, added when fetching
   projectName: string;
-  date: string; 
+  date: string | Timestamp; // Allow both for form input (string) and Firestore (Timestamp)
   dayOfWeek: string;
   weather: string;
   tempHigh: string;
@@ -71,7 +71,7 @@ export interface AldotFormData {
 export interface DashboardAldotFormEntry {
   id: string;
   projectName: string;
-  date: string; 
+  date: string; // Display date as a string
   inspectorName: string;
   createdAt: Timestamp | Date; 
   updatedAt?: Timestamp | Date | null;

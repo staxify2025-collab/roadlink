@@ -1,3 +1,4 @@
+
 'use server';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
@@ -19,11 +20,15 @@ import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldo
 // --- ALDOT BC-101 Form ---
 export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
   try {
-    const docRef = await addDoc(collection(db, "aldotForms"), {
+    const dataToSave = {
       ...formData,
+      // Ensure date is a consistent timestamp, assuming UTC
+      date: formData.date ? Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) : serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    const docRef = await addDoc(collection(db, "aldotForms"), dataToSave);
     console.log("ALDOT Form Document written with ID: ", docRef.id);
     return docRef.id;
   } catch (e) {
@@ -35,10 +40,13 @@ export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'create
 export async function updateAldotForm(id: string, formData: Partial<Omit<AldotFormData, 'id' | 'createdAt'>>): Promise<void> {
   try {
     const formDocRef = doc(db, "aldotForms", id);
-    await updateDoc(formDocRef, {
+    const dataToUpdate = {
         ...formData,
+        // Ensure date is a consistent timestamp if it's being updated
+        ...(formData.date && { date: Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) }),
         updatedAt: serverTimestamp()
-    });
+    };
+    await updateDoc(formDocRef, dataToUpdate);
     console.log("ALDOT Form Document updated with ID: ", id);
   } catch (e) {
     console.error("Error updating ALDOT form document: ", e);
@@ -52,11 +60,13 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const data = docSnap.data();
-            // Ensure date field remains string as expected by the form
+            // Convert Firestore Timestamp back to a 'yyyy-MM-dd' string for the form input
+            const formDate = data.date instanceof Timestamp ? data.date.toDate().toISOString().split('T')[0] : data.date;
+
             return { 
                 id: docSnap.id, 
                 ...data,
-                // Timestamps are fine as they are, form extracts what it needs
+                date: formDate,
             } as AldotFormData;
         } else {
             console.log("No such ALDOT form document!");
@@ -77,10 +87,13 @@ export async function getRecentAldotForms(count: number = 20): Promise<Dashboard
     const forms: DashboardAldotFormEntry[] = [];
     querySnapshot.forEach((doc) => {
       const data = doc.data();
+      // Convert timestamp to a readable date string for the dashboard
+      const displayDate = data.date instanceof Timestamp ? data.date.toDate().toLocaleDateString('en-US') : 'N/A';
+
       forms.push({
         id: doc.id,
         projectName: data.projectName || 'N/A',
-        date: data.date, 
+        date: displayDate, 
         inspectorName: data.inspectorName || 'N/A',
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
@@ -301,3 +314,4 @@ export async function getRecentDefectReports(count: number = 20): Promise<Dashbo
       throw new Error("Failed to fetch defect reports from Firestore.");
     }
   }
+
