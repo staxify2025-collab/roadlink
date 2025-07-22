@@ -5,7 +5,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Eye, Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon } from 'lucide-react';
+import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
@@ -23,27 +23,31 @@ import {
 import type { Timestamp } from 'firebase/firestore';
 
 // A much safer date formatting function
-const formatDateSafe = (dateValue: string | Date | Timestamp | undefined | null): string => {
+const formatDateSafe = (dateValue: any): string => {
   if (!dateValue) return 'N/A';
-
+  
   try {
     let date: Date;
-    if (typeof (dateValue as any)?.toDate === 'function') {
-      // Handle Firestore Timestamp
-      date = (dateValue as Timestamp).toDate();
-    } else {
-      // Handle Date object or string
-      date = new Date(dateValue as any);
+    // Handle Firestore Timestamp
+    if (typeof dateValue.toDate === 'function') {
+      date = dateValue.toDate();
+    } 
+    // Handle ISO string or Date object
+    else {
+      date = new Date(dateValue);
     }
     
+    // Check if the created date is valid
     if (isNaN(date.getTime())) {
+      // Try to parse it as a different string format if needed, but for now, return invalid
       return 'Invalid Date';
     }
     
     return format(date, 'MM/dd/yyyy hh:mm a');
   } catch (error) {
     console.error("Error formatting date:", dateValue, error);
-    return 'Invalid Date';
+    // Return a fallback string if any error occurs
+    return 'Date Error';
   }
 };
 
@@ -51,10 +55,8 @@ const formatDateSafe = (dateValue: string | Date | Timestamp | undefined | null)
 const getEntryDetails = (entry: DashboardEntry) => {
     switch (entry.type) {
         case 'ALDOT BC-101':
-            // ALDOT forms have a `date` field, which is a string after being fetched.
             return { icon: <ClipboardEdit className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.date), info: `Inspector: ${entry.inspectorName}` };
         case 'Field Book':
-            // Field books use `updatedAt` or `createdAt` which are Timestamps.
              const fieldBookDate = (entry as FieldBookEntryDocument).updatedAt || (entry as FieldBookEntryDocument).createdAt;
             return { 
                 icon: entry.entryType === 'summary' ? <ListChecks className="h-5 w-5 text-primary" /> : <BookOpenText className="h-5 w-5 text-primary" />, 
@@ -62,10 +64,8 @@ const getEntryDetails = (entry: DashboardEntry) => {
                 info: `${entry.rows.length} rows` 
             };
         case 'Defect Report':
-            // Reports use `reportDate`, which is a string.
-            return { icon: <Camera className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.reportDate), info: `"${entry.title}" - ${entry.attachmentCount} photos` };
+            return { icon: <Camera className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.reportDate), info: `"${(entry as any).title}" - ${entry.attachmentCount} photos` };
         case 'Project Photos':
-             // Reports use `reportDate`, which is a string.
             return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.reportDate), info: `${entry.attachmentCount} photos` };
     }
 }
