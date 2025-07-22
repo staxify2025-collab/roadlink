@@ -81,13 +81,13 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 
     for (let i = blockStartIndex; i < summaryRowIndex; i++) {
         const currentRow = mutableRows[i];
-        if (currentRow && !currentRow.remarks) { // Exclude rows with remarks
+        if (currentRow && !currentRow.remarks) { 
             sumOfLengths += parseFloat(currentRow.length || '0');
             sumOfSY += parseFloat(currentRow.sy || '0');
             sumOfTons += parseFloat(currentRow.tons || '0');
         }
     }
-    // Include the 5th row's TONS in the total, if it doesn't have remarks
+    
     if(mutableRows[summaryRowIndex] && !mutableRows[summaryRowIndex].remarks) {
       sumOfTons += parseFloat(mutableRows[summaryRowIndex]?.tons || '0');
     }
@@ -114,7 +114,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   }, []);
 
   const calculateAllRows = useCallback((currentRows: FieldBookRow[]): FieldBookRow[] => {
-    let newRows = [...currentRows].map(r => ({...r})); // Deep copy
+    let newRows = [...currentRows].map(r => ({...r})); 
     for (let i = 0; i < newRows.length; i++) {
         if ((i + 1) % 5 !== 0) { 
             newRows[i] = calculateIndividualRow(newRows[i]);
@@ -213,7 +213,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 
       newRows[rowIndex] = { ...newRows[rowIndex], [field]: value };
       
-      // Only run individual calculations on non-summary rows
       if (!isSummaryRow) {
          newRows[rowIndex] = calculateIndividualRow(newRows[rowIndex]);
       }
@@ -332,7 +331,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                   <TableRow key={row.id} className={rowClass}>
                     <TableCell className={`font-medium sticky left-0 z-10 ${isSummaryRow ? 'bg-accent/20' : 'bg-card'}`}>{rowIndex + 1}</TableCell>
                     {dataColumns.map((col) => {
-                      const isCalculatedSummaryField = isSummaryRow && ['length', 'sy', 'totalTons', 'lbs', 'rate'].includes(col.key);
+                      const isCalculatedSummaryField = isSummaryRow && ['length', 'sy', 'totalTons', 'lbs', 'rate', 'sta1', 'width'].includes(col.key);
                       const isReadOnly = isCalculatedSummaryField || (isSummaryRow && col.key !== 'tons' && col.key !== 'ticket' && col.key !== 'remarks');
                       let cellValue = row[col.key as keyof FieldBookRow] || '';
                       
@@ -379,5 +378,3 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 };
 
 export default FieldBookTableSummary;
-
-    
