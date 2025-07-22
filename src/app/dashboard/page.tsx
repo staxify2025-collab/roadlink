@@ -10,7 +10,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
 } from '@/services/firestoreService';
-import type { DashboardEntry, FieldBookEntryDocument } from '@/types/forms';
+import type { DashboardEntry } from '@/types/forms';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -27,46 +27,45 @@ const formatDateSafe = (dateValue: any): string => {
   if (!dateValue) return 'N/A';
   
   try {
-    let date: Date;
-    // Handle Firestore Timestamp
+    // The only reliable source is the Firestore Timestamp's toDate() method.
     if (typeof dateValue.toDate === 'function') {
-      date = dateValue.toDate();
-    } 
-    // Handle ISO string or Date object
-    else {
-      date = new Date(dateValue);
+      const date = dateValue.toDate();
+      // Check if the created date is valid
+      if (isNaN(date.getTime())) {
+        return 'Invalid Date';
+      }
+      return format(date, 'MM/dd/yyyy hh:mm a');
     }
-    
-    // Check if the created date is valid
-    if (isNaN(date.getTime())) {
-      // Try to parse it as a different string format if needed, but for now, return invalid
-      return 'Invalid Date';
+    // Handle cases where a string or Date object might slip through, though it shouldn't.
+    const date = new Date(dateValue);
+     if (isNaN(date.getTime())) {
+        return 'Date Error';
     }
-    
     return format(date, 'MM/dd/yyyy hh:mm a');
   } catch (error) {
     console.error("Error formatting date:", dateValue, error);
-    // Return a fallback string if any error occurs
-    return 'Date Error';
+    return 'Date Format Error';
   }
 };
 
 
 const getEntryDetails = (entry: DashboardEntry) => {
+    // The date is now consistently `updatedAt` from the query
+    const date = formatDateSafe(entry.updatedAt);
+
     switch (entry.type) {
         case 'ALDOT BC-101':
-            return { icon: <ClipboardEdit className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.date), info: `Inspector: ${entry.inspectorName}` };
+            return { icon: <ClipboardEdit className="h-5 w-5 text-primary" />, date, info: `Inspector: ${entry.inspectorName}` };
         case 'Field Book':
-             const fieldBookDate = (entry as FieldBookEntryDocument).updatedAt || (entry as FieldBookEntryDocument).createdAt;
             return { 
                 icon: entry.entryType === 'summary' ? <ListChecks className="h-5 w-5 text-primary" /> : <BookOpenText className="h-5 w-5 text-primary" />, 
-                date: formatDateSafe(fieldBookDate), 
+                date,
                 info: `${entry.rows.length} rows` 
             };
         case 'Defect Report':
-            return { icon: <Camera className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.reportDate), info: `"${(entry as any).title}" - ${entry.attachmentCount} photos` };
+            return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachmentCount} photos` };
         case 'Project Photos':
-            return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date: formatDateSafe(entry.reportDate), info: `${entry.attachmentCount} photos` };
+            return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date, info: `${entry.attachmentCount} photos` };
     }
 }
 

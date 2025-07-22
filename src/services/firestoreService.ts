@@ -1,7 +1,8 @@
+
 'use server';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DashboardAldotFormEntry, DashboardFieldBookEntry, DefectReportData, DefectReportDocument, DashboardDefectReportEntry, ProjectPhotoReportData, ProjectPhotoReportDocument, DashboardProjectPhotoReportEntry, FieldBookEntryData, DashboardEntry } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, ProjectPhotoReportData, ProjectPhotoReportDocument, FieldBookEntryData, DashboardEntry } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -25,11 +26,13 @@ export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'create
 export async function updateAldotForm(id: string, formData: Partial<Omit<AldotFormData, 'id' | 'createdAt'>>): Promise<void> {
   try {
     const formDocRef = doc(db, "aldotForms", id);
-    const dataToUpdate = {
-        ...formData,
-        ...(formData.date && typeof formData.date === 'string' && { date: Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) }),
-        updatedAt: serverTimestamp()
-    };
+    const dataToUpdate: Record<string, any> = { ...formData };
+    
+    if (formData.date && typeof formData.date === 'string') {
+        dataToUpdate.date = Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z'));
+    }
+    dataToUpdate.updatedAt = serverTimestamp();
+
     await updateDoc(formDocRef, dataToUpdate);
   } catch (e) {
     console.error("Error updating ALDOT form document: ", e);
@@ -102,11 +105,7 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
             const data = docSnap.data();
              return { 
                 id: docSnap.id, 
-                rows: data.rows || [],
-                projectName: data.projectName,
-                createdAt: data.createdAt,
-                updatedAt: data.updatedAt,
-                entryType: data.entryType,
+                ...data
             } as FieldBookEntryDocument;
         } else {
             return null;
@@ -218,25 +217,26 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
 
     for (const { name, type } of collectionsToFetch) {
         const collRef = collection(db, name);
-        const q = query(collRef, orderBy("updatedAt", "desc"), limit(100)); // Fetch a reasonable number
+        const q = query(collRef, orderBy("updatedAt", "desc"), limit(100));
         const snapshot = await getDocs(q);
         
         snapshot.forEach(doc => {
             const data = doc.data();
-            let entry: DashboardEntry | null = null;
-            
-            if (type === 'ALDOT BC-101') {
-                const displayDate = data.date instanceof Timestamp ? data.date.toDate().toLocaleDateString('en-US') : 'N/A';
-                entry = { ...data, id: doc.id, type, date: displayDate } as DashboardEntry;
-            } else if (type === 'Field Book') {
-                entry = { ...data, id: doc.id, type } as DashboardEntry;
-            } else if (type === 'Defect Report') {
-                entry = { ...data, id: doc.id, type, attachmentCount: data.attachments?.length || 0 } as DashboardEntry;
-            } else if (type === 'Project Photos') {
-                entry = { ...data, id: doc.id, type, attachmentCount: data.attachments?.length || 0 } as DashboardEntry;
-            }
 
-            if (entry) {
+            // All documents must have updatedAt and projectName for this to be stable.
+            // These fields are now enforced in the save/update functions.
+            if (data.updatedAt && data.projectName) {
+                 const entry: DashboardEntry = {
+                    id: doc.id,
+                    type: type,
+                    projectName: data.projectName,
+                    updatedAt: data.updatedAt,
+                    // Add specific fields needed for display
+                    ...(type === 'ALDOT BC-101' && { inspectorName: data.inspectorName || '' }),
+                    ...(type === 'Field Book' && { rows: data.rows || [], entryType: data.entryType }),
+                    ...(type === 'Defect Report' && { title: data.title, attachmentCount: data.attachments?.length || 0 }),
+                    ...(type === 'Project Photos' && { attachmentCount: data.attachments?.length || 0 }),
+                };
                 allEntries.push(entry);
             }
         });
@@ -252,15 +252,16 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         grouped[projectName].push(entry);
     }
 
-    // Sort entries within each project group by date
+    // Sort entries within each project group by date (already sorted by query, but good practice)
     for(const projectName in grouped) {
         grouped[projectName].sort((a, b) => {
-            const dateA = a.updatedAt || a.createdAt;
-            const dateB = b.updatedAt || b.createdAt;
+            const dateA = a.updatedAt;
+            const dateB = b.updatedAt;
             if (dateA instanceof Timestamp && dateB instanceof Timestamp) {
                 return dateB.toMillis() - dateA.toMillis();
             }
-            return new Date(dateB as Date).getTime() - new Date(dateA as Date).getTime();
+            // Fallback for just-created items that might not have a Timestamp object yet
+            return new Date(dateB as any).getTime() - new Date(dateA as any).getTime();
         });
     }
 

@@ -1,3 +1,4 @@
+
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -20,10 +21,10 @@ export interface FieldBookRow {
 // Represents a Field Book document stored in Firestore (for both standard and summary)
 // Rows stored in Firestore should not have the client-side 'id'
 export interface FieldBookEntryData {
-  projectName?: string; // Add project name
+  projectName: string; 
   rows: Omit<FieldBookRow, 'id'>[];
-  createdAt: Timestamp | Date;
-  updatedAt?: Timestamp | Date | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
   entryType: 'standard' | 'summary';
 }
 export interface FieldBookEntryDocument extends FieldBookEntryData {
@@ -33,7 +34,7 @@ export interface FieldBookEntryDocument extends FieldBookEntryData {
 
 // For AldotBc101Form.tsx
 export interface AldotFormData {
-  id?: string; // Firestore document ID, added when fetching
+  id: string; // Firestore document ID, added when fetching
   projectName: string;
   date: string | Timestamp; // Allow both for form input (string) and Firestore (Timestamp)
   dayOfWeek: string;
@@ -64,28 +65,8 @@ export interface AldotFormData {
   tempStripeSolid: string;
   delays: string;
   inspectorName: string;
-  createdAt?: Timestamp | Date; 
-  updatedAt?: Timestamp | Date | null;
-}
-
-// For Dashboard - ALDOT Forms List
-export interface DashboardAldotFormEntry {
-  id: string;
-  projectName: string;
-  date: string; // Display date as a string
-  inspectorName: string;
-  createdAt: Timestamp | Date; 
-  updatedAt?: Timestamp | Date | null;
-}
-
-// For Dashboard - Field Book Entries List (Standard & Summary)
-export interface DashboardFieldBookEntry {
-  id: string;
-  projectName?: string;
-  createdAt: Timestamp | Date; 
-  updatedAt?: Timestamp | Date | null;
-  rows: Omit<FieldBookRow, 'id'>[]; 
-  entryType: 'standard' | 'summary';
+  createdAt: Timestamp; 
+  updatedAt: Timestamp;
 }
 
 // For DefectReportSection.tsx (New for Photo reports)
@@ -99,29 +80,19 @@ export interface MediaAttachment {
 }
 
 export interface DefectReportData {
+  projectName: string;
   title: string;
   reportDate: string; // ISO String
   inspectorName: string;
-  attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[]; // Store only persistent data
-  createdAt?: Timestamp | Date;
-  updatedAt?: Timestamp | Date | null;
-  projectName?: string; // Add project name
+  attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 export interface DefectReportDocument extends DefectReportData {
   id: string; // Firestore document ID
 }
 
-export interface DashboardDefectReportEntry {
-    id: string;
-    title: string;
-    reportDate: string;
-    inspectorName: string;
-    attachmentCount: number;
-    createdAt: Timestamp | Date;
-    updatedAt?: Timestamp | Date | null;
-    projectName?: string;
-}
 
 // For ProjectPhotos component
 export interface ProjectPhotoReportData {
@@ -129,28 +100,25 @@ export interface ProjectPhotoReportData {
   reportDate: string; // ISO String
   inspectorName: string;
   attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
-  createdAt?: Timestamp | Date;
-  updatedAt?: Timestamp | Date | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 export interface ProjectPhotoReportDocument extends ProjectPhotoReportData {
   id: string; // Firestore document ID
 }
 
-export interface DashboardProjectPhotoReportEntry {
+
+// This is the unified, simplified type for the dashboard.
+// It only contains the fields absolutely necessary for display, reducing complexity.
+export type DashboardEntry = {
     id: string;
+    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Project Photos';
     projectName: string;
-    reportDate: string;
-    inspectorName: string;
-    attachmentCount: number;
-    createdAt: Timestamp | Date;
-    updatedAt?: Timestamp | Date | null;
-}
-
-// For the aggregated dashboard view
-export type DashboardEntry = 
-  | ({ type: 'ALDOT BC-101' } & DashboardAldotFormEntry)
-  | ({ type: 'Field Book' } & DashboardFieldBookEntry)
-  | ({ type: 'Defect Report' } & DashboardDefectReportEntry)
-  | ({ type: 'Project Photos' } & DashboardProjectPhotoReportEntry);
-
+    updatedAt: Timestamp;
+} & (
+    { type: 'ALDOT BC-101', inspectorName: string } |
+    { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
+    { type: 'Defect Report', title: string, attachmentCount: number } |
+    { type: 'Project Photos', attachmentCount: number }
+);
