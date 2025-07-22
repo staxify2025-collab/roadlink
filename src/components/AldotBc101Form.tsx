@@ -86,28 +86,34 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       setFormId(null);
       setIsEditMode(false);
     }
-  }, [initialData, propFormId]);
+  }, [initialData, propFormId, localDraftKey]);
   
   const onSave = async (data: typeof formData): Promise<string | null> => {
-    let currentId = formId;
-    if (currentId) {
-      await updateAldotForm(currentId, data);
-    } else {
-      const newId = await saveAldotForm(data);
-      if (newId) {
-        setFormId(newId);
-        setIsEditMode(true);
-        currentId = newId;
-        // Clean up old 'new' draft and redirect
-        localStorage.removeItem(localDraftKey); 
-        router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
+    try {
+      let currentId = formId;
+      if (currentId) {
+        await updateAldotForm(currentId, data);
+      } else {
+        const newId = await saveAldotForm(data);
+        if (newId) {
+          setFormId(newId);
+          setIsEditMode(true);
+          currentId = newId;
+          // Clean up old 'new' draft and redirect
+          localStorage.removeItem(`aldot_form_draft_new`); 
+          router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
+        }
       }
+      // After a successful cloud save, we can remove the local draft
+      if(currentId) {
+          localStorage.removeItem(`aldot_form_draft_${currentId}`);
+      }
+      return currentId;
+    } catch(error) {
+      console.error('onSave Error:', error);
+      // Re-throw the error to be caught by the useAutosave hook
+      throw error;
     }
-    // After a successful cloud save, we can remove the local draft
-    if(currentId) {
-        localStorage.removeItem(`aldot_form_draft_${currentId}`);
-    }
-    return currentId;
   };
   
   const { isSaving, saveStatus } = useAutosave(formData, onSave, 3000);
