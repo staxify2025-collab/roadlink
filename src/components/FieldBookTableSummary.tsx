@@ -334,7 +334,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                     <TableRow key={row.id} className={rowClass}>
                       <TableCell className={`font-medium sticky left-0 z-10 ${isSummaryRow ? 'bg-accent/20' : 'bg-card'}`}>{rowIndex + 1}</TableCell>
                       {dataColumns.map((col) => {
-                        const isCalculatedSummaryField = isSummaryRow && ['length', 'sy', 'totalTons', 'lbs', 'rate', 'sta1', 'width'].includes(col.key);
+                        const isCalculatedSummaryField = isSummaryRow && ['length', 'sy', 'totalTons', 'lbs', 'rate', 'sta1'].includes(col.key);
                         const isCalculatedIndividualField = !isSummaryRow && ['length', 'sy', 'lbs', 'rate', 'totalTons'].includes(col.key);
                         
                         const isEditable = !(isCalculatedSummaryField || isCalculatedIndividualField);
