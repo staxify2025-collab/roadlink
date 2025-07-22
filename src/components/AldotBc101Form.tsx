@@ -101,7 +101,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       toast({
         variant: 'destructive',
         title: "Save Error",
-        description: "Could not save the form to the cloud.",
+        description: error instanceof Error ? error.message : "Could not save the form to the cloud.",
       });
     } finally {
       setIsSaving(false);
@@ -346,5 +346,3 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
-
-    

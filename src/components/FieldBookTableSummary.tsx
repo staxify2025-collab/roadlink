@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
 import { Download, RefreshCw, Save, Loader2, Edit } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
@@ -285,20 +285,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
             <CardTitle className="text-2xl font-semibold">{cardTitle}</CardTitle>
             <CardDescription>{cardDescription}</CardDescription>
           </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <Button onClick={handleSave} variant="default" size="sm" disabled={isSaving}>
-              {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-0 sm:mr-2 h-4 w-4" />}
-              <span className="hidden sm:inline">{isEditMode ? 'Save & Update' : 'Save Entry'}</span>
-            </Button>
-            <Button onClick={recalculateAllDataRows} variant="outline" size="sm" title="Recalculate all summaries" disabled={isSaving}>
-              <RefreshCw className="mr-0 sm:mr-2 h-4 w-4" />
-              <span className="hidden sm:inline">Recalculate</span>
-            </Button>
-            <Button onClick={exportToCSV} variant="outline" size="sm" disabled={isSaving || !isEditMode}>
-              <Download className="mr-0 sm:mr-2 h-4 w-4" />
-              <span className="hidden sm:inline">Export CSV</span>
-            </Button>
-          </div>
         </div>
          <div className="mt-4">
             <Label htmlFor="projectName">Project Name/Number</Label>
@@ -358,10 +344,22 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
           <ScrollBar orientation="vertical" />
         </ScrollArea>
       </CardContent>
+       <CardFooter className="flex flex-col sm:flex-row justify-end gap-3 pt-6">
+        <Button onClick={handleSave} variant="default" disabled={isSaving}>
+          {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          {isEditMode ? 'Save & Update' : 'Save Entry'}
+        </Button>
+        <Button onClick={recalculateAllDataRows} variant="outline" title="Recalculate all summaries" disabled={isSaving}>
+          <RefreshCw className="mr-2 h-4 w-4" />
+          Recalculate
+        </Button>
+        <Button onClick={exportToCSV} variant="outline" disabled={isSaving || !isEditMode}>
+          <Download className="mr-2 h-4 w-4" />
+          Export CSV
+        </Button>
+      </CardFooter>
     </Card>
   );
 };
 
 export default FieldBookTableSummary;
-
-    
