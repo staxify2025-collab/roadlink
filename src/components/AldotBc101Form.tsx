@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit, CheckCircle } from 'lucide-react';
+import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit, FileDown } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { saveAldotForm, updateAldotForm } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
@@ -62,7 +62,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
   useEffect(() => {
     if (initialData && propFormId) {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, createdAt, updatedAt, ...dataToSet } = initialData;
       setFormData(dataToSet);
       setFormId(propFormId);
@@ -98,10 +97,11 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       }
     } catch(error) {
       console.error('Save Error:', error);
+      const errorMessage = error instanceof Error ? error.message : "Could not save the form to the cloud.";
       toast({
         variant: 'destructive',
         title: "Save Error",
-        description: error instanceof Error ? error.message : "Could not save the form to the cloud.",
+        description: `An unexpected error occurred: ${errorMessage}`,
       });
     } finally {
       setIsSaving(false);
@@ -110,7 +110,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
   useEffect(() => {
     if (formData.date) {
-      // Use UTC to prevent timezone issues on different devices
       const dateObj = new Date(formData.date + 'T00:00:00Z'); 
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
@@ -131,7 +130,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const dateForFile = formData.date || new Date().toISOString().split('T')[0];
+    const dateForFile = formData.date ? new Date(formData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
     const projectForFile = formData.projectName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || "form_bc101";
     link.download = `aldot_bc101_${projectForFile}_${dateForFile}${formId ? `_id-${formId}` : ''}.json`;
     document.body.appendChild(link);
@@ -142,6 +141,13 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       title: "Form Data Downloading",
       description: "ALDOT BC-101 form data is downloading as JSON.",
     });
+  };
+
+  const handleDownloadPdf = () => {
+    if (formId) {
+      const printUrl = `/aldot-bc-101/${formId}/print`;
+      window.open(printUrl, '_blank');
+    }
   };
   
   const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
@@ -155,9 +161,8 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
         </CardTitle>
         <CardDescription>{isEditMode ? `Editing form ID: ${formId}.` : "Fill all applicable fields and click save."}</CardDescription>
       </CardHeader>
-      <form>
+      <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
         <CardContent className="space-y-8">
-          {/* Section 1: Project & Date Info */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-secondary" /> Project & Date Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -167,7 +172,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
               </div>
               <div className="space-y-1">
                 <Label htmlFor="date">Date</Label>
-                <Input id="date" name="date" type="date" value={formData.date} onChange={handleInputChange} required />
+                <Input id="date" name="date" type="date" value={typeof formData.date === 'string' ? formData.date : ''} onChange={handleInputChange} required />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="dayOfWeek">Day of Week</Label>
@@ -177,7 +182,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
-          {/* Section 2: Weather & Work Hours */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CloudSun className="h-5 w-5 text-secondary" /> Weather & Work Schedule</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -215,7 +219,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
-          {/* Section 3: Contractor & Personnel */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-secondary" /> Contractor & Personnel</h3>
             <div className="space-y-1 mb-4">
@@ -262,7 +265,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
-          {/* Section 4: Operations & Materials */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Shovel className="h-5 w-5 text-secondary" /> Operations & Materials</h3>
             <div className="space-y-4">
@@ -282,7 +284,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
-          {/* Section 5: Totals & Quantities */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><BarChart3 className="h-5 w-5 text-secondary" /> Daily Totals & Quantities</h3>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -314,7 +315,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
           
-          {/* Section 6: Issues & Inspector */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-secondary" /> Issues & Inspector</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -331,9 +331,13 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
         </CardContent>
         <CardFooter className="flex flex-col sm:flex-row justify-end gap-3">
-             <Button type="button" onClick={handleSave} disabled={isSaving}>
+             <Button type="submit" disabled={isSaving}>
                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 {isEditMode ? "Save & Update" : "Save Form"}
+            </Button>
+            <Button type="button" variant="outline" onClick={handleDownloadPdf} disabled={isSaving || !isEditMode}>
+                <FileDown className="mr-2 h-4 w-4" />
+                Download PDF
             </Button>
             <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving || !isEditMode}>
                 <Download className="mr-2 h-4 w-4" />

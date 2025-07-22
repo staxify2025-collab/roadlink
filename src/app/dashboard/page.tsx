@@ -22,25 +22,11 @@ import {
 } from "@/components/ui/accordion"
 import type { Timestamp } from 'firebase/firestore';
 
-// A much safer date formatting function
 const formatDateSafe = (dateValue: any): string => {
   if (!dateValue) return 'N/A';
-  
   try {
-    // The only reliable source is the Firestore Timestamp's toDate() method.
-    if (typeof dateValue.toDate === 'function') {
-      const date = dateValue.toDate();
-      // Check if the created date is valid
-      if (isNaN(date.getTime())) {
-        return 'Invalid Date';
-      }
-      return format(date, 'MM/dd/yyyy hh:mm a');
-    }
-    // Handle cases where a string or Date object might slip through, though it shouldn't.
-    const date = new Date(dateValue);
-     if (isNaN(date.getTime())) {
-        return 'Date Error';
-    }
+    const date = (dateValue.toDate && typeof dateValue.toDate === 'function') ? dateValue.toDate() : new Date(dateValue);
+    if (isNaN(date.getTime())) return 'Invalid Date';
     return format(date, 'MM/dd/yyyy hh:mm a');
   } catch (error) {
     console.error("Error formatting date:", dateValue, error);
@@ -50,7 +36,6 @@ const formatDateSafe = (dateValue: any): string => {
 
 
 const getEntryDetails = (entry: DashboardEntry) => {
-    // The date is now consistently `updatedAt` from the query
     const date = formatDateSafe(entry.updatedAt);
 
     switch (entry.type) {
@@ -123,8 +108,8 @@ export default function DashboardPage() {
     router.push(path);
   };
 
-  const handleExportPdf = (id: string) => {
-    const printUrl = `/reports/${id}/print`;
+  const handleExportPdf = (id: string, type: 'Defect Report' | 'ALDOT BC-101') => {
+    const printUrl = type === 'Defect Report' ? `/reports/${id}/print` : `/aldot-bc-101/${id}/print`;
     window.open(printUrl, '_blank');
   };
 
@@ -200,8 +185,8 @@ export default function DashboardPage() {
                                                             <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry)}>
                                                                 <Edit className="mr-1 h-4 w-4" /> View/Edit
                                                             </Button>
-                                                            {entry.type === 'Defect Report' && (
-                                                                <Button variant="secondary" size="sm" onClick={() => handleExportPdf(entry.id)}>
+                                                            {(entry.type === 'Defect Report' || entry.type === 'ALDOT BC-101') && (
+                                                                <Button variant="secondary" size="sm" onClick={() => handleExportPdf(entry.id, entry.type)}>
                                                                     <FileDown className="mr-1 h-4 w-4" /> PDF
                                                                 </Button>
                                                             )}
