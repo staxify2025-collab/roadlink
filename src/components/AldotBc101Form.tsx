@@ -114,8 +114,9 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
   useEffect(() => {
     if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00'); 
-      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
+      // Use UTC to prevent timezone issues on different devices
+      const dateObj = new Date(formData.date + 'T00:00:00Z'); 
+      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
       setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
     } else {
       setFormData(prev => ({...prev, dayOfWeek: ''}));
