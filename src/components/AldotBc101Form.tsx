@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, type ChangeEvent, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
@@ -10,7 +11,6 @@ import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChar
 import { useToast } from "@/hooks/use-toast";
 import { saveAldotForm, updateAldotForm } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
-import { useAutosave } from '@/hooks/useAutosave';
 import { useRouter } from 'next/navigation';
 
 interface AldotBc101FormProps {
@@ -56,82 +56,57 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
   const router = useRouter();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
+  const [isSaving, setIsSaving] = useState(false);
   
   const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>(defaultFormData);
 
-  const localDraftKey = `aldot_form_draft_${formId || 'new'}`;
-
   useEffect(() => {
     if (initialData && propFormId) {
-      // If we have initial data from the cloud, use it.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { id, createdAt, updatedAt, ...dataToSet } = initialData;
       setFormData(dataToSet);
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
-      // Otherwise, try to load a local draft.
-      try {
-        const localDraft = localStorage.getItem(localDraftKey);
-        if (localDraft) {
-          setFormData(JSON.parse(localDraft));
-        } else {
-          setFormData(defaultFormData);
-        }
-      } catch (e) {
-        console.warn("Could not load local draft", e);
-        setFormData(defaultFormData);
-      }
+      setFormData(defaultFormData);
       setFormId(null);
       setIsEditMode(false);
     }
-  }, [initialData, propFormId, localDraftKey]);
+  }, [initialData, propFormId]);
   
-  const onSave = async (data: typeof formData): Promise<string | null> => {
+  const handleSave = async () => {
+    setIsSaving(true);
     try {
-      let currentId = formId;
-      if (currentId) {
-        await updateAldotForm(currentId, data);
+      if (formId) {
+        await updateAldotForm(formId, formData);
+        toast({
+          title: "Form Updated!",
+          description: "Changes have been successfully saved.",
+          variant: "default",
+        });
       } else {
-        const newId = await saveAldotForm(data);
+        const newId = await saveAldotForm(formData);
         if (newId) {
           setFormId(newId);
           setIsEditMode(true);
-          currentId = newId;
-          // Clean up old 'new' draft and redirect
-          localStorage.removeItem(`aldot_form_draft_new`); 
+          toast({
+            title: "Form Saved!",
+            description: "A new form has been created.",
+          });
           router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
         }
       }
-      // After a successful cloud save, we can remove the local draft
-      if(currentId) {
-          localStorage.removeItem(`aldot_form_draft_${currentId}`);
-      }
-      return currentId;
     } catch(error) {
-      console.error('onSave Error:', error);
-      // Re-throw the error to be caught by the useAutosave hook
-      throw error;
-    }
-  };
-  
-  const { isSaving, saveStatus, forceSave } = useAutosave(formData, onSave, 3000);
-
-  const handleManualSave = async () => {
-    const result = await forceSave();
-    if (result === 'saved') {
+      console.error('Save Error:', error);
       toast({
-        title: "Saved!",
-        description: "Form data has been successfully saved to the cloud.",
-      });
-    } else if (result === 'error') {
-       toast({
         variant: 'destructive',
         title: "Save Error",
-        description: "Could not save the form to the cloud. Your data is saved locally.",
+        description: "Could not save the form to the cloud.",
       });
+    } finally {
+      setIsSaving(false);
     }
-  }
+  };
 
   useEffect(() => {
     if (formData.date) {
@@ -146,16 +121,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => {
-        const newData = { ...prev, [name]: value };
-        // Save to local storage on every change
-        try {
-            localStorage.setItem(localDraftKey, JSON.stringify(newData));
-        } catch (error) {
-            console.warn("Could not save local draft", error);
-        }
-        return newData;
-    });
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleDownload = () => {
@@ -180,34 +146,14 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
   
   const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
 
-  const renderSaveStatus = () => {
-    switch (saveStatus) {
-      case 'saving':
-        return <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving...</>;
-      case 'saved':
-        return <><CheckCircle className="mr-2 h-4 w-4 text-green-500" />Saved</>;
-      case 'error':
-        return <><AlertTriangle className="mr-2 h-4 w-4 text-destructive" />Save Error</>;
-      default:
-        return 'Not Saved';
-    }
-  };
-
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
-        <div className="flex justify-between items-center">
-            <div>
-                <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-                <ClipboardEdit className="h-7 w-7 text-primary" />
-                {cardTitle}
-                </CardTitle>
-                <CardDescription>{isEditMode ? `Editing form ID: ${formId}.` : "Fill all applicable fields. Changes are saved automatically."}</CardDescription>
-            </div>
-            <div className="text-sm text-muted-foreground flex items-center p-2 rounded-lg bg-muted">
-                {renderSaveStatus()}
-            </div>
-        </div>
+        <CardTitle className="text-2xl font-semibold flex items-center gap-2">
+          <ClipboardEdit className="h-7 w-7 text-primary" />
+          {cardTitle}
+        </CardTitle>
+        <CardDescription>{isEditMode ? `Editing form ID: ${formId}.` : "Fill all applicable fields and click save."}</CardDescription>
       </CardHeader>
       <form>
         <CardContent className="space-y-8">
@@ -385,9 +331,9 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 
         </CardContent>
         <CardFooter className="flex flex-col sm:flex-row justify-end gap-3">
-             <Button type="button" onClick={handleManualSave} disabled={isSaving}>
+             <Button type="button" onClick={handleSave} disabled={isSaving}>
                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Save Manually
+                {isEditMode ? "Save & Update" : "Save Form"}
             </Button>
             <Button type="button" variant="outline" onClick={handleDownload} disabled={isSaving || !isEditMode}>
                 <Download className="mr-2 h-4 w-4" />
@@ -400,3 +346,5 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
+
+    

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -40,31 +41,6 @@ export function useAutosave<T>(
      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const forceSave = useCallback(async () => {
-    debouncedSave.cancel();
-    setIsSaving(true);
-    setSaveStatus('saving');
-    try {
-      await onSave(data);
-      if (isMounted.current) {
-        setSaveStatus('saved');
-        lastSavedDataRef.current = getStableJson(data);
-        return 'saved';
-      }
-    } catch (error) {
-      console.error("Manual save failed:", error);
-      if (isMounted.current) {
-        setSaveStatus('error');
-        return 'error';
-      }
-    } finally {
-      if (isMounted.current) {
-        setIsSaving(false);
-      }
-    }
-    return 'error';
-  }, [onSave, data, debouncedSave]);
-
   const debouncedSave = useDebouncedCallback(async (dataToSave: T) => {
     const dataJson = getStableJson(dataToSave);
     if (dataJson === lastSavedDataRef.current) {
@@ -91,6 +67,32 @@ export function useAutosave<T>(
     }
   }, delay);
 
+  const forceSave = useCallback(async () => {
+    debouncedSave.cancel();
+    setIsSaving(true);
+    setSaveStatus('saving');
+    try {
+      await onSave(data);
+      if (isMounted.current) {
+        setSaveStatus('saved');
+        lastSavedDataRef.current = getStableJson(data);
+        return 'saved';
+      }
+    } catch (error) {
+      console.error("Manual save failed:", error);
+      if (isMounted.current) {
+        setSaveStatus('error');
+        return 'error';
+      }
+    } finally {
+      if (isMounted.current) {
+        setIsSaving(false);
+      }
+    }
+    return 'error';
+  }, [onSave, data, debouncedSave]);
+
+
   useEffect(() => {
     if (!isMounted.current) return;
 
@@ -100,5 +102,7 @@ export function useAutosave<T>(
     }
   }, [data, debouncedSave]);
 
-  return { isSaving, saveStatus, forceSave };
+  return { isSaving, saveStatus, forceSave, debouncedSave };
 }
+
+    
