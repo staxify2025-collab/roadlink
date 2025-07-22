@@ -31,62 +31,35 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
   }));
 
 const columns = [
-  { key: 'sta1', label: 'STA 1', editable: true, type: 'text' },
-  { key: 'sta2', label: 'STA 2', editable: true, type: 'text' },
-  { key: 'length', label: 'Length (ft)', editable: false, type: 'text' },
-  { key: 'width', label: 'Width (ft)', editable: true, type: 'number' },
-  { key: 'sy', label: 'SY', editable: false, type: 'text' },
-  { key: 'ticket', label: 'TICKET #', editable: true, type: 'text' },
-  { key: 'tons', label: 'TONS', editable: true, type: 'number' },
-  { key: 'totalTons', label: 'TOTAL TONS', editable: true, type: 'number' },
-  { key: 'lbs', label: 'LBS', editable: false, type: 'text' },
-  { key: 'rate', label: 'RATE (lbs/SY)', editable: false, type: 'text' },
-  { key: 'remarks', label: 'REMARKS', editable: true, type: 'text' },
+  { key: 'sta1', label: 'STA 1' },
+  { key: 'sta2', label: 'STA 2' },
+  { key: 'length', label: 'Length (ft)' },
+  { key: 'width', label: 'Width (ft)' },
+  { key: 'sy', label: 'SY' },
+  { key: 'ticket', label: 'TICKET #' },
+  { key: 'tons', label: 'TONS' },
+  { key: 'totalTons', label: 'TOTAL TONS' },
+  { key: 'lbs', label: 'LBS' },
+  { key: 'rate', label: 'RATE (lbs/SY)' },
+  { key: 'remarks', label: 'REMARKS' },
 ];
 
-const parseStaToFeet = (sta: string): number => {
-  if (!sta || typeof sta !== 'string') return NaN;
-  const cleanedSta = sta.replace(/\s*\+\s*/, ''); 
-  const num = parseFloat(cleanedSta);
-  return isNaN(num) ? NaN : num;
-};
-
-const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
+const calculateTonnageFields = (row: FieldBookRow): FieldBookRow => {
   const calculatedRow = { ...row };
-
-  const sta1Feet = parseStaToFeet(row.sta1);
-  const sta2Feet = parseStaToFeet(row.sta2);
-  const widthFeet = parseFloat(row.width);
   const tonsValue = parseFloat(row.tons);
+  const syValue = parseFloat(row.sy);
 
-  let lengthNum = NaN;
-  if (!isNaN(sta1Feet) && !isNaN(sta2Feet)) {
-    lengthNum = Math.abs(sta2Feet - sta1Feet); 
-    calculatedRow.length = lengthNum.toFixed(2);
-  } else {
-    calculatedRow.length = '';
-  }
-
-  let syNum = NaN;
-  if (!isNaN(lengthNum) && !isNaN(widthFeet) && widthFeet > 0) {
-    syNum = (lengthNum * widthFeet) / 9;
-    calculatedRow.sy = syNum.toFixed(2);
-  } else {
-    calculatedRow.sy = '';
-  }
-
-  let lbsNum = NaN;
   if (!isNaN(tonsValue) && tonsValue > 0) {
-    lbsNum = tonsValue * 2000;
+    const lbsNum = tonsValue * 2000;
     calculatedRow.lbs = lbsNum.toFixed(0);
+    if (!isNaN(syValue) && syValue > 0) {
+      const rateNum = lbsNum / syValue;
+      calculatedRow.rate = rateNum.toFixed(2);
+    } else {
+      calculatedRow.rate = '';
+    }
   } else {
     calculatedRow.lbs = '';
-  }
-
-  if (!isNaN(lbsNum) && !isNaN(syNum) && syNum > 0) {
-    const rateNum = lbsNum / syNum;
-    calculatedRow.rate = rateNum.toFixed(2);
-  } else {
     calculatedRow.rate = '';
   }
   return calculatedRow;
@@ -132,7 +105,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
     setRows(prevRows => {
       const newRows = [...prevRows];
       const currentRow = { ...newRows[index], [field]: value };
-      newRows[index] = calculateRowFields(currentRow);
+      newRows[index] = calculateTonnageFields(currentRow);
       return newRows;
     });
   };
@@ -177,10 +150,10 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
   };
   
   const recalculateAllRows = () => {
-    setRows(prevRows => prevRows.map(row => calculateRowFields(row)));
+    setRows(prevRows => prevRows.map(row => calculateTonnageFields(row)));
      toast({
         title: "Recalculated",
-        description: "All row calculations have been updated.",
+        description: "All dependent fields (LBS, Rate) have been updated.",
     });
   };
 
@@ -223,7 +196,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
   };
   
   const cardTitle = isEditMode ? "Edit Field Book Entry" : "Field Book";
-  const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. Calculations are automatic. Click Save when done.";
+  const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. LBS and Rate are auto-calculated from Tons & SY.";
   
   return (
     <div className="space-y-6">
@@ -255,30 +228,37 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[50px] sticky left-0 bg-card z-10">Row</TableHead>
-                  {columns.map((col) => (
-                    <TableHead key={col.key} className="min-w-[100px] px-2 text-center">{col.label}</TableHead>
-                  ))}
+                  {columns.map((col) => {
+                    const isCalculated = ['lbs', 'rate'].includes(col.key);
+                    return (
+                        <TableHead key={col.key} className="min-w-[100px] px-2 text-center">
+                            {col.label} {isCalculated && <span className="text-xs text-muted-foreground">(auto)</span>}
+                        </TableHead>
+                    );
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((row, rowIndex) => (
                   <TableRow key={row.id}>
                     <TableCell className="font-medium sticky left-0 bg-card z-10">{rowIndex + 1}</TableCell>
-                    {columns.map((col) => (
+                    {columns.map((col) => {
+                      const key = col.key as keyof Omit<FieldBookRow, 'id'>;
+                      const isCalculated = ['lbs', 'rate'].includes(key);
+                      return (
                       <TableCell key={col.key} className="p-1">
                         <Input
-                          type={col.type || "text"}
-                          value={row[col.key as keyof Omit<FieldBookRow, 'id'>]}
+                          type="text"
+                          value={row[key]}
                           onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                            handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
+                            handleInputChange(rowIndex, key, e.target.value)
                           }
-                          readOnly={!col.editable}
-                          className={`w-full h-8 text-sm px-2 ${!col.editable ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
-                          placeholder={col.placeholder || ''}
+                          readOnly={isCalculated}
+                          className={`w-full h-8 text-sm px-2 ${isCalculated ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
                           disabled={isSaving}
                         />
                       </TableCell>
-                    ))}
+                    )})}
                   </TableRow>
                 ))}
               </TableBody>
