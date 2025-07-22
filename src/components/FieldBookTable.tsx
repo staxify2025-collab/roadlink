@@ -31,17 +31,17 @@ const generateInitialRows = (count: number): FieldBookRow[] =>
   }));
 
 const columns = [
-  { key: 'sta1', label: 'STA 1', input: true, type: 'text', placeholder: 'e.g. 12+34' },
-  { key: 'sta2', label: 'STA 2', input: true, type: 'text', placeholder: 'e.g. 14+56' },
-  { key: 'length', label: 'Length (ft)', input: false, type: 'text' },
-  { key: 'width', label: 'Width (ft)', input: true, type: 'number' },
-  { key: 'sy', label: 'SY', input: false, type: 'text' },
-  { key: 'ticket', label: 'TICKET #', input: true, type: 'text' },
-  { key: 'tons', label: 'TONS', input: true, type: 'number' },
-  { key: 'totalTons', label: 'TOTAL TONS', input: true, type: 'number' },
-  { key: 'lbs', label: 'LBS', input: false, type: 'text' },
-  { key: 'rate', label: 'RATE (lbs/SY)', input: false, type: 'text' },
-  { key: 'remarks', label: 'REMARKS', input: true, type: 'text' },
+  { key: 'sta1', label: 'STA 1', editable: true, type: 'text', placeholder: 'e.g. 12+34' },
+  { key: 'sta2', label: 'STA 2', editable: true, type: 'text', placeholder: 'e.g. 14+56' },
+  { key: 'length', label: 'Length (ft)', editable: false, type: 'text' },
+  { key: 'width', label: 'Width (ft)', editable: true, type: 'number' },
+  { key: 'sy', label: 'SY', editable: false, type: 'text' },
+  { key: 'ticket', label: 'TICKET #', editable: true, type: 'text' },
+  { key: 'tons', label: 'TONS', editable: true, type: 'number' },
+  { key: 'totalTons', label: 'TOTAL TONS', editable: true, type: 'number' },
+  { key: 'lbs', label: 'LBS', editable: false, type: 'text' },
+  { key: 'rate', label: 'RATE (lbs/SY)', editable: false, type: 'text' },
+  { key: 'remarks', label: 'REMARKS', editable: true, type: 'text' },
 ];
 
 const parseStaToFeet = (sta: string): number => {
@@ -272,8 +272,8 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
                           onChange={(e: ChangeEvent<HTMLInputElement>) =>
                             handleInputChange(rowIndex, col.key as keyof Omit<FieldBookRow, 'id'>, e.target.value)
                           }
-                          readOnly={!col.input}
-                          className={`w-full h-8 text-sm px-2 ${!col.input ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
+                          readOnly={!col.editable}
+                          className={`w-full h-8 text-sm px-2 ${!col.editable ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
                           placeholder={col.placeholder || ''}
                           disabled={isSaving}
                         />
