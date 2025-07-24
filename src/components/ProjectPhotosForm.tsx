@@ -71,7 +71,9 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
     if (e.target.files) {
       const files = Array.from(e.target.files);
       await addFilesToAttachments(files);
-      e.target.value = '';
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''; // Reset file input
+      }
     }
   };
 
@@ -97,6 +99,7 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
         setAttachments(prev => [...prev, newAttachment]);
         await uploadFile(attachmentId, file);
      }
+     await handleSaveReport();
   };
   
   const triggerFileInput = (capture: boolean = false) => {
@@ -130,8 +133,12 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
         (error) => {
           console.error("Upload error:", error);
           toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
-          setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 }));
-          handleRemoveAttachment(attachmentId, true);
+           setUploadProgress(prev => {
+            const newProgress = {...prev};
+            delete newProgress[attachmentId];
+            return newProgress;
+          });
+          setAttachments(prev => prev.filter(att => att.id !== attachmentId));
           reject(error);
         },
         () => {
@@ -147,11 +154,11 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
     });
   };
   
-  const handleRemoveAttachment = async (id: string, isUploadFailure = false) => {
+  const handleRemoveAttachment = async (id: string) => {
     const attachment = attachments.find(att => att.id === id);
     if (!attachment) return;
 
-    if (attachment.storagePath && !isUploadFailure) {
+    if (attachment.storagePath) {
         try {
             const fileRef = storageRef(storage, attachment.storagePath);
             await deleteObject(fileRef);
@@ -159,32 +166,38 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
              if (error.code !== 'storage/object-not-found') {
                 console.error("Error deleting file from storage:", error);
                 toast({ variant: "destructive", title: "Deletion Failed", description: "Could not remove file from cloud storage." });
+                return;
             }
         }
     }
 
-    if (attachment.fileUrl.startsWith('blob:')) {
+    if (attachment.fileUrl.startsWith('blob:') || attachment.fileUrl.startsWith('data:')) {
       URL.revokeObjectURL(attachment.fileUrl);
     }
     
-    setAttachments(prev => prev.filter(att => att.id !== id));
+    const updatedAttachments = attachments.filter(att => att.id !== id);
+    setAttachments(updatedAttachments);
     setUploadProgress(prev => {
         const newProgress = {...prev};
         delete newProgress[id];
         return newProgress;
     });
+
+    await handleSaveReport(updatedAttachments);
   };
 
   const handleNoteChange = (id: string, value: string) => {
     setAttachments(prev => prev.map(att => att.id === id ? { ...att, notes: value } : att));
   };
   
-  const handleSaveReport = async () => {
+  const handleSaveReport = async (attachmentsToSave?: MediaAttachment[]) => {
     if (!projectName || !reportDate || !inspectorName) {
       setError("Please fill in Project Name, Date, and Inspector Name.");
       return;
     }
-    const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || (att.storagePath && att.storagePath.startsWith('https://')));
+    
+    const currentAttachments = attachmentsToSave || attachments;
+    const allUploaded = currentAttachments.every(att => uploadProgress[att.id] === 100 || att.storagePath);
     if (!allUploaded) {
       setError("Some files are still uploading. Please wait for all uploads to complete before saving.");
       return;
@@ -193,7 +206,7 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
     setIsSaving(true);
     setError(null);
     
-    const attachmentsForFirestore = attachments.map(({ id, fileUrl, ...rest }) => rest);
+    const attachmentsForFirestore = currentAttachments.map(({ id, fileUrl, ...rest }) => rest).filter(att => att.storagePath);
     
     const reportData: ProjectPhotoReportData = {
       projectName,
@@ -255,6 +268,17 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
             </div>
         </div>
 
+        {isEditMode && (
+          <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
+            {isSaving ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+            ) : (
+              <><Save className="mr-2 h-4 w-4" /> Save Details & Notes</>
+            )}
+          </Button>
+        )}
+
+
         <Card>
             <CardHeader>
                 <CardTitle className="text-lg">Photo Attachments</CardTitle>
@@ -305,19 +329,17 @@ export default function ProjectPhotosForm({ initialData = null, formId: propForm
             </CardContent>
         </Card>
       </CardContent>
-      <CardFooter>
-        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving || isUploading}>
-           {isSaving ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-          ) : isUploading ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
-          ) : isEditMode ? (
-            <><Save className="mr-2 h-4 w-4" /> Save & Update Report</>
-          ) : (
-            <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
-          )}
-        </Button>
-      </CardFooter>
+       {!isEditMode && (
+          <CardFooter>
+            <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
+              {isSaving ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+              ) : (
+                <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
+              )}
+            </Button>
+        </CardFooter>
+      )}
     </Card>
   );
 };

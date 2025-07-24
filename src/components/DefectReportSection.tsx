@@ -74,7 +74,9 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     if (e.target.files) {
       const files = Array.from(e.target.files);
       await addFilesToAttachments(files);
-      e.target.value = '';
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''; // Reset file input
+      }
     }
   };
   
@@ -100,6 +102,8 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         setAttachments(prev => [...prev, newAttachment]);
         await uploadFile(attachmentId, file);
      }
+     // After all files are uploaded (or attempted), save the report
+     await handleSaveReport();
   };
   
   const triggerFileInput = (capture: boolean = false) => {
@@ -133,8 +137,13 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         (error) => {
           console.error("Upload error:", error);
           toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
-          setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 }));
-          handleRemoveAttachment(attachmentId, true); // remove from UI
+          setUploadProgress(prev => {
+            const newProgress = {...prev};
+            delete newProgress[attachmentId];
+            return newProgress;
+          });
+          // Also remove the failed attachment from the UI
+          setAttachments(prev => prev.filter(att => att.id !== attachmentId));
           reject(error);
         },
         () => {
@@ -150,48 +159,53 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     });
   };
   
-  const handleRemoveAttachment = async (id: string, isUploadFailure = false) => {
+  const handleRemoveAttachment = async (id: string) => {
     const attachment = attachments.find(att => att.id === id);
     if (!attachment) return;
 
-    // If it has a storage path and it wasn't an upload failure, try to delete from storage
-    if (attachment.storagePath && !isUploadFailure) {
+    if (attachment.storagePath) {
         try {
             const fileRef = storageRef(storage, attachment.storagePath);
             await deleteObject(fileRef);
         } catch (error: any) {
-            // If file doesn't exist, we can ignore, otherwise log it.
             if (error.code !== 'storage/object-not-found') {
                 console.error("Error deleting file from storage:", error);
                 toast({ variant: "destructive", title: "Deletion Failed", description: "Could not remove file from cloud storage." });
+                return; // Stop if we can't delete from storage
             }
         }
     }
     
-    // Revoke object URL to prevent memory leaks
-    if (attachment.fileUrl.startsWith('blob:')) {
+    // Revoke object URL to prevent memory leaks if it's a local preview
+    if (attachment.fileUrl.startsWith('blob:') || attachment.fileUrl.startsWith('data:')) {
       URL.revokeObjectURL(attachment.fileUrl);
     }
     
-    // Update state
-    setAttachments(prev => prev.filter(att => att.id !== id));
+    // Update state and save the change
+    const updatedAttachments = attachments.filter(att => att.id !== id);
+    setAttachments(updatedAttachments);
     setUploadProgress(prev => {
         const newProgress = {...prev};
         delete newProgress[id];
         return newProgress;
     });
+
+    // Trigger save after removal
+    await handleSaveReport(updatedAttachments);
   };
 
   const handleNoteChange = (id: string, value: string) => {
     setAttachments(prev => prev.map(att => att.id === id ? { ...att, notes: value } : att));
   };
   
-  const handleSaveReport = async () => {
+  const handleSaveReport = async (attachmentsToSave?: MediaAttachment[]) => {
     if (!title || !reportDate || !inspectorName || !projectName) {
       setError("Please fill in all required report details (Project Name, Title, Date, Inspector Name).");
       return;
     }
-    const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || (att.storagePath && att.storagePath.startsWith('https://')));
+
+    const currentAttachments = attachmentsToSave || attachments;
+    const allUploaded = currentAttachments.every(att => uploadProgress[att.id] === 100 || att.storagePath);
     if (!allUploaded) {
       setError("Some files are still uploading. Please wait for all uploads to complete before saving.");
       return;
@@ -200,7 +214,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     setIsSaving(true);
     setError(null);
     
-    const attachmentsForFirestore = attachments.map(({ id, fileUrl, ...rest }) => rest);
+    const attachmentsForFirestore = currentAttachments.map(({ id, fileUrl, ...rest }) => rest).filter(att => att.storagePath);
     
     const reportData: DefectReportData = {
       title,
@@ -215,8 +229,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         await updateDefectReport(formId, reportData);
         toast({ title: "Report Updated", description: "Your defect report has been successfully updated." });
       } else {
-        // Create new report, then redirect. Uploads will be handled on the edit page.
-        const newId = await saveDefectReport({ ...reportData, attachments: [] }); // Save with no attachments first
+        const newId = await saveDefectReport({ ...reportData, attachments: [] });
         toast({ title: "Report Saved", description: "Your new defect report has been created. You can now add photos." });
         router.push(`/reports/edit/${newId}`);
       }
@@ -267,6 +280,16 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                 <Input id="reportDate" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} required />
             </div>
         </div>
+        
+        {isEditMode && (
+          <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
+            {isSaving ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+            ) : (
+              <><Save className="mr-2 h-4 w-4" /> Save Details & Notes</>
+            )}
+          </Button>
+        )}
 
         <Card>
             <CardHeader>
@@ -318,19 +341,17 @@ export default function DefectReportSection({ initialData = null, formId: propFo
             </CardContent>
         </Card>
       </CardContent>
-      <CardFooter>
-        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving || isUploading}>
-          {isSaving ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-          ) : isUploading ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
-          ) : isEditMode ? (
-            <><Save className="mr-2 h-4 w-4" /> Save & Update Report</>
-          ) : (
-            <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
-          )}
-        </Button>
-      </CardFooter>
+      {!isEditMode && (
+          <CardFooter>
+            <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving}>
+              {isSaving ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+              ) : (
+                <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
+              )}
+            </Button>
+        </CardFooter>
+      )}
     </Card>
   );
 };
