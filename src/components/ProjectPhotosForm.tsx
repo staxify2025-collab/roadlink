@@ -10,7 +10,7 @@ import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import type { MediaAttachment, ProjectPhotoReportData, ProjectPhotoReportDocument } from '@/types/forms';
-import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot } from 'firebase/storage';
+import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot, deleteObject } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { saveProjectPhotoReport, updateProjectPhotoReport } from '@/services/firestoreService';
 import { useRouter } from 'next/navigation';
@@ -20,11 +20,14 @@ interface ProjectPhotosFormProps {
   formId?: string | null;
 }
 
-export default function ProjectPhotosForm({ initialData = null, formId = null }: ProjectPhotosFormProps) {
+export default function ProjectPhotosForm({ initialData = null, formId: propFormId = null }: ProjectPhotosFormProps) {
   const [projectName, setProjectName] = useState('');
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [inspectorName, setInspectorName] = useState('');
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
+  
+  const [formId, setFormId] = useState<string | null>(propFormId);
+  const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -36,7 +39,7 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
   const router = useRouter();
 
   useEffect(() => {
-    if (initialData && formId) {
+    if (initialData && propFormId) {
       setProjectName(initialData.projectName);
       setReportDate(initialData.reportDate.split('T')[0]);
       setInspectorName(initialData.inspectorName);
@@ -46,8 +49,10 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         fileUrl: att.storagePath,
       }));
       setAttachments(mappedAttachments);
+      setFormId(propFormId);
+      setIsEditMode(true);
     }
-  }, [initialData, formId]);
+  }, [initialData, propFormId]);
 
   const fileToDataUri = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -58,10 +63,14 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
     });
   };
   
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    if (!formId) {
+      toast({ variant: 'destructive', title: 'Save Required', description: 'Please save the report details before adding photos.' });
+      return;
+    }
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      addFilesToAttachments(files);
+      await addFilesToAttachments(files);
       e.target.value = '';
     }
   };
@@ -74,9 +83,10 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         }
 
         const fileUrl = await fileToDataUri(file);
+        const attachmentId = crypto.randomUUID();
 
         const newAttachment: MediaAttachment = {
-          id: crypto.randomUUID(),
+          id: attachmentId,
           type: 'image',
           fileName: file.name,
           fileUrl: fileUrl,
@@ -85,7 +95,7 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         };
 
         setAttachments(prev => [...prev, newAttachment]);
-        uploadFile(newAttachment.id, file);
+        await uploadFile(attachmentId, file);
      }
   };
   
@@ -101,36 +111,62 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
   };
 
   const uploadFile = (attachmentId: string, file: File) => {
-    const filePath = `project-photos/${formId || 'new'}/${new Date().getTime()}-${file.name}`;
-    const sRef = storageRef(storage, filePath);
-    const uploadTask = uploadBytesResumable(sRef, file);
-
-    uploadTask.on('state_changed',
-      (snapshot: UploadTaskSnapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress(prev => ({ ...prev, [attachmentId]: progress }));
-      },
-      (error) => {
-        console.error("Upload error:", error);
-        toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
-        setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 }));
-      },
-      () => {
-        getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-          setAttachments(prev => prev.map(att => 
-            att.id === attachmentId ? { ...att, storagePath: downloadURL } : att
-          ));
-          setUploadProgress(prev => ({ ...prev, [attachmentId]: 100 }));
-        });
+    return new Promise<void>((resolve, reject) => {
+      if (!formId) {
+        console.error("Form ID is missing, cannot upload file.");
+        toast({ variant: "destructive", title: "Error", description: "Cannot upload file without a saved report." });
+        reject(new Error("Form ID is missing."));
+        return;
       }
-    );
+      const filePath = `project-photos/${formId}/${new Date().getTime()}-${file.name}`;
+      const sRef = storageRef(storage, filePath);
+      const uploadTask = uploadBytesResumable(sRef, file);
+
+      uploadTask.on('state_changed',
+        (snapshot: UploadTaskSnapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          setUploadProgress(prev => ({ ...prev, [attachmentId]: progress }));
+        },
+        (error) => {
+          console.error("Upload error:", error);
+          toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
+          setUploadProgress(prev => ({ ...prev, [attachmentId]: -1 }));
+          handleRemoveAttachment(attachmentId, true);
+          reject(error);
+        },
+        () => {
+          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+            setAttachments(prev => prev.map(att => 
+              att.id === attachmentId ? { ...att, storagePath: downloadURL } : att
+            ));
+            setUploadProgress(prev => ({ ...prev, [attachmentId]: 100 }));
+            resolve();
+          }).catch(reject);
+        }
+      );
+    });
   };
   
-  const handleRemoveAttachment = (id: string) => {
+  const handleRemoveAttachment = async (id: string, isUploadFailure = false) => {
     const attachment = attachments.find(att => att.id === id);
-    if(attachment) {
+    if (!attachment) return;
+
+    if (attachment.storagePath && !isUploadFailure) {
+        try {
+            const fileRef = storageRef(storage, attachment.storagePath);
+            await deleteObject(fileRef);
+        } catch (error: any) {
+             if (error.code !== 'storage/object-not-found') {
+                console.error("Error deleting file from storage:", error);
+                toast({ variant: "destructive", title: "Deletion Failed", description: "Could not remove file from cloud storage." });
+            }
+        }
+    }
+
+    if (attachment.fileUrl.startsWith('blob:')) {
       URL.revokeObjectURL(attachment.fileUrl);
     }
+    
     setAttachments(prev => prev.filter(att => att.id !== id));
     setUploadProgress(prev => {
         const newProgress = {...prev};
@@ -144,8 +180,8 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
   };
   
   const handleSaveReport = async () => {
-    if (!projectName || !reportDate || !inspectorName || attachments.length === 0) {
-      setError("Please fill in Project Name, Date, Inspector Name, and add at least one photo.");
+    if (!projectName || !reportDate || !inspectorName) {
+      setError("Please fill in Project Name, Date, and Inspector Name.");
       return;
     }
     const allUploaded = attachments.every(att => uploadProgress[att.id] === 100 || (att.storagePath && att.storagePath.startsWith('https://')));
@@ -171,8 +207,8 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         await updateProjectPhotoReport(formId, reportData);
         toast({ title: "Report Updated", description: "Your project photos report has been successfully updated." });
       } else {
-        const newId = await saveProjectPhotoReport(reportData);
-        toast({ title: "Report Saved", description: "Your new project photos report has been saved." });
+        const newId = await saveProjectPhotoReport({ ...reportData, attachments: [] });
+        toast({ title: "Report Saved", description: "Your new project photos report has been saved. You can now add photos." });
         router.push(`/project-photos/edit/${newId}`);
       }
     } catch (err) {
@@ -183,7 +219,7 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
     }
   };
 
-  const isEditMode = !!(formId && initialData);
+  const isUploading = Object.values(uploadProgress).some(p => p > 0 && p < 100);
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
@@ -193,7 +229,7 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
           {isEditMode ? "Edit Project Photos" : "Create Project Photos Report"}
         </CardTitle>
         <CardDescription>
-          {isEditMode ? `Editing report ID: ${formId}` : "Group multiple photos under a single project name."}
+          {isEditMode ? `Editing report ID: ${formId}` : "Fill out details and save the report before adding photos."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -222,14 +258,19 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         <Card>
             <CardHeader>
                 <CardTitle className="text-lg">Photo Attachments</CardTitle>
-                 <CardDescription>Capture photos with your device camera or upload from your library. Notes can be added for each photo.</CardDescription>
+                 <CardDescription>
+                    {isEditMode 
+                        ? "Capture photos with your device camera or upload from your library. Notes can be added for each photo."
+                        : "Save the report first to enable photo uploads."
+                    }
+                </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1">
+                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1" disabled={!isEditMode || isSaving || isUploading}>
                         <Smartphone className="mr-2 h-4 w-4" /> Capture Photo
                     </Button>
-                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1">
+                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1" disabled={!isEditMode || isSaving || isUploading}>
                         <UploadCloud className="mr-2 h-4 w-4" /> Upload Photo(s)
                     </Button>
                     <Input ref={fileInputRef} id="file-upload" type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
@@ -247,7 +288,7 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
                                     <Trash2 className="h-4 w-4 text-destructive"/>
                                 </Button>
                             </div>
-                            {uploadProgress[att.id] !== undefined && uploadProgress[att.id] < 100 && (
+                            {uploadProgress[att.id] !== undefined && uploadProgress[att.id] >= 0 && uploadProgress[att.id] < 100 && (
                                 <div className="flex items-center gap-2">
                                     <progress value={uploadProgress[att.id]} max="100" className="w-full [&::-webkit-progress-bar]:rounded-lg [&::-webkit-progress-value]:rounded-lg   [&::-webkit-progress-bar]:bg-slate-300 [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary" />
                                     <span className="text-sm">{Math.round(uploadProgress[att.id])}%</span>
@@ -265,16 +306,20 @@ export default function ProjectPhotosForm({ initialData = null, formId = null }:
         </Card>
       </CardContent>
       <CardFooter>
-        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving || Object.values(uploadProgress).some(p => p > 0 && p < 100)}>
-          {isSaving ? (
+        <Button onClick={handleSaveReport} className="w-full" disabled={isSaving || isUploading}>
+           {isSaving ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+          ) : isUploading ? (
+            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
           ) : isEditMode ? (
-            <><Edit className="mr-2 h-4 w-4" /> Update Report</>
+            <><Save className="mr-2 h-4 w-4" /> Save & Update Report</>
           ) : (
-            <><Save className="mr-2 h-4 w-4" /> Save Report</>
+            <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
           )}
         </Button>
       </CardFooter>
     </Card>
   );
 };
+
+    
