@@ -1,11 +1,11 @@
 {
   "name": "RoadLink 2400",
   "short_name": "RoadLink",
-  "description": "Your comprehensive toolkit for road paving project inspection and management.",
+  "description": "Road Paving Project Inspection App",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#28a745",
+  "theme_color": "#2E7D32",
   "icons": [
     {
       "src": "/icons/icon-192x192.png",
