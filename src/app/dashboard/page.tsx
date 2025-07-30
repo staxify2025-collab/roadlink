@@ -108,8 +108,23 @@ export default function DashboardPage() {
     router.push(path);
   };
 
-  const handleExportPdf = (id: string, type: 'Defect Report' | 'ALDOT BC-101') => {
-    const printUrl = type === 'Defect Report' ? `/reports/${id}/print` : `/aldot-bc-101/${id}/print`;
+  const handleExportPdf = (entry: DashboardEntry) => {
+    let printUrl = '';
+    switch (entry.type) {
+        case 'Defect Report':
+            printUrl = `/reports/${entry.id}/print`;
+            break;
+        case 'ALDOT BC-101':
+            printUrl = `/aldot-bc-101/${entry.id}/print`;
+            break;
+        case 'Field Book':
+            printUrl = entry.entryType === 'summary' 
+                ? `/field-book-summary/${entry.id}/print` 
+                : `/field-book/${entry.id}/print`;
+            break;
+        default:
+            return;
+    }
     window.open(printUrl, '_blank');
   };
 
@@ -174,6 +189,7 @@ export default function DashboardPage() {
                                         <TableBody>
                                             {projects[projectName].map((entry) => {
                                                 const details = getEntryDetails(entry);
+                                                const canPrint = entry.type === 'Defect Report' || entry.type === 'ALDOT BC-101' || entry.type === 'Field Book';
                                                 return (
                                                     <TableRow key={`${entry.type}-${entry.id}`}>
                                                         <TableCell className="font-medium flex items-center gap-2">
@@ -185,8 +201,8 @@ export default function DashboardPage() {
                                                             <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry)}>
                                                                 <Edit className="mr-1 h-4 w-4" /> View/Edit
                                                             </Button>
-                                                            {(entry.type === 'Defect Report' || entry.type === 'ALDOT BC-101') && (
-                                                                <Button variant="secondary" size="sm" onClick={() => handleExportPdf(entry.id, entry.type)}>
+                                                            {canPrint && (
+                                                                <Button variant="secondary" size="sm" onClick={() => handleExportPdf(entry)}>
                                                                     <FileDown className="mr-1 h-4 w-4" /> PDF
                                                                 </Button>
                                                             )}
@@ -207,5 +223,3 @@ export default function DashboardPage() {
     </AppLayout>
   );
 }
-
-    

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2, Edit } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit, FileDown } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
@@ -194,6 +194,13 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
       });
     }
   };
+
+  const handleDownloadPdf = () => {
+    if (formId) {
+      const printUrl = `/field-book/${formId}/print`;
+      window.open(printUrl, '_blank');
+    }
+  };
   
   const cardTitle = isEditMode ? "Edit Field Book Entry" : "Field Book";
   const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Enter field data. LBS and Rate are auto-calculated from Tons & SY.";
@@ -275,6 +282,10 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
           <Button onClick={recalculateAllRows} variant="outline" title="Recalculate all rows" disabled={isSaving}>
               <RefreshCw className="mr-2 h-4 w-4" />
               Recalculate
+          </Button>
+          <Button type="button" variant="outline" onClick={handleDownloadPdf} disabled={isSaving || !isEditMode}>
+            <FileDown className="mr-2 h-4 w-4" />
+            Download PDF
           </Button>
           <Button onClick={exportToCSV} variant="outline" disabled={isSaving || !isEditMode}>
               <Download className="mr-2 h-4 w-4" />

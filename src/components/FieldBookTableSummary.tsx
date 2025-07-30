@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Button } from './ui/button';
-import { Download, RefreshCw, Save, Loader2, Edit } from 'lucide-react';
+import { Download, RefreshCw, Save, Loader2, Edit, FileDown } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
@@ -100,7 +100,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 
         let sumOfTons = 0;
         let sumOfSy = 0;
-        let totalLbs = 0;
 
         // Include the 4 rows before the summary row, AND the summary row's own tonnage
         for (let j = i; j <= summaryRowIndex; j++) {
@@ -112,7 +111,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
             }
         }
         
-        totalLbs = sumOfTons * 2000;
+        const totalLbs = sumOfTons * 2000;
         
         const summaryRow = newRows[summaryRowIndex];
         
@@ -244,6 +243,13 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
     toast({ title: "CSV Exported", description: "Field book summary data has been exported to CSV." });
   };
   
+  const handleDownloadPdf = () => {
+    if (formId) {
+      const printUrl = `/field-book-summary/${formId}/print`;
+      window.open(printUrl, '_blank');
+    }
+  };
+  
   const cardTitle = isEditMode ? "Edit Field Book (5-Ticket Summary)" : "Field Book (5-Ticket Summary)";
   const cardDescription = isEditMode ? `Editing entry ID: ${formId}.` : "Summaries auto-calculate. Use 'Remarks' to exclude a row from summary.";
 
@@ -303,8 +309,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                          const isTonsOnSummary = isSummaryRow && key === 'tons';
                          
                          const isReadOnly = isCalculatedIndividual || isReadOnlySummary;
-                         const isEditable = !isReadOnly;
-
+                         
                         return (
                           <TableCell key={col.key} className="p-1">
                             <Input
@@ -313,9 +318,9 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                               onChange={(e: ChangeEvent<HTMLInputElement>) =>
                                 handleInputChange(rowIndex, key, e.target.value)
                               }
-                              className={`w-full h-8 text-sm px-2 ${isReadOnly ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
+                              className={`w-full h-8 text-sm px-2 ${isReadOnly && !isTonsOnSummary ? 'bg-muted/30 cursor-default focus-visible:ring-0 focus-visible:ring-offset-0' : ''}`}
                               disabled={isSaving}
-                              readOnly={isReadOnly}
+                              readOnly={isReadOnly && !isTonsOnSummary}
                             />
                           </TableCell>
                         );
@@ -337,6 +342,10 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
           <Button onClick={recalculateAllDataRows} variant="outline" title="Recalculate all summaries" disabled={isSaving}>
             <RefreshCw className="mr-2 h-4 w-4" />
             Recalculate
+          </Button>
+          <Button type="button" variant="outline" onClick={handleDownloadPdf} disabled={isSaving || !isEditMode}>
+            <FileDown className="mr-2 h-4 w-4" />
+            Download PDF
           </Button>
           <Button onClick={exportToCSV} variant="outline" disabled={isSaving || !isEditMode}>
             <Download className="mr-2 h-4 w-4" />
