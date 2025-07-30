@@ -44,6 +44,27 @@ const dataColumns = [
     { key: 'remarks', label: 'REMARKS' },
 ];
 
+const calculateIndividualRow = (row: FieldBookRow): FieldBookRow => {
+  const calculatedRow = { ...row };
+  const tonsValue = parseFloat(row.tons);
+  const syValue = parseFloat(row.sy);
+
+  if (!isNaN(tonsValue) && tonsValue > 0) {
+    const lbsNum = tonsValue * 2000;
+    calculatedRow.lbs = lbsNum.toFixed(0);
+    if (!isNaN(syValue) && syValue > 0) {
+      const rateNum = lbsNum / syValue;
+      calculatedRow.rate = rateNum.toFixed(2);
+    } else {
+      calculatedRow.rate = '';
+    }
+  } else {
+    calculatedRow.lbs = '';
+    calculatedRow.rate = '';
+  }
+  return calculatedRow;
+};
+
 
 interface FieldBookTableSummaryProps {
     initialData?: FieldBookEntryDocument | null;
@@ -63,57 +84,40 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   const calculateAndUpdateAllRows = useCallback((currentRows: FieldBookRow[]): FieldBookRow[] => {
     let newRows = [...currentRows];
 
-    // First pass: calculate individual row LBS and RATE from TONS and SY
-    for (let i = 0; i < newRows.length; i++) {
-        const isSummaryRow = (i + 1) % 5 === 0;
-        const row = newRows[i];
-        
-        // Only calculate individual LBS/Rate for non-summary rows
+    // First pass: calculate individual row LBS and RATE from TONS and SY for non-summary rows
+    newRows = newRows.map((row, index) => {
+        const isSummaryRow = (index + 1) % 5 === 0;
         if (!isSummaryRow) {
-            const tonsValue = parseFloat(row.tons);
-            const syValue = parseFloat(row.sy);
-
-            if (!isNaN(tonsValue) && tonsValue > 0) {
-                const lbsNum = tonsValue * 2000;
-                row.lbs = lbsNum.toFixed(0);
-                if (!isNaN(syValue) && syValue > 0) {
-                    const rateNum = lbsNum / syValue;
-                    row.rate = rateNum.toFixed(2);
-                } else {
-                    row.rate = '';
-                }
-            } else {
-                row.lbs = '';
-                row.rate = '';
-            }
+            return calculateIndividualRow(row);
         }
-        
-        // Clear totalTons for non-summary rows
-        if (!isSummaryRow) {
-            row.totalTons = '';
-        }
-    }
+        return row;
+    });
 
     // Second pass: calculate summaries for every 5th row
     for (let i = 0; i < newRows.length; i += 5) {
         const summaryRowIndex = i + 4;
         if (summaryRowIndex >= newRows.length) continue;
 
-        const summaryRow = newRows[summaryRowIndex];
         let sumOfTons = 0;
         let sumOfSy = 0;
+        let totalLbs = 0;
 
-        // Include the 4 rows before the summary row
-        for (let j = i; j < summaryRowIndex; j++) {
-            if (!newRows[j].remarks) {
+        // Include the 4 rows before the summary row, AND the summary row's own tonnage
+        for (let j = i; j <= summaryRowIndex; j++) {
+            if (!newRows[j].remarks) { // Exclude from sum if remarks exist
                 sumOfTons += parseFloat(newRows[j].tons || '0');
-                sumOfSy += parseFloat(newRows[j].sy || '0');
+                if ((j + 1) % 5 !== 0) { // Don't sum SY from summary row itself
+                    sumOfSy += parseFloat(newRows[j].sy || '0');
+                }
             }
         }
         
+        totalLbs = sumOfTons * 2000;
+        
+        const summaryRow = newRows[summaryRowIndex];
+        
         if (sumOfTons > 0) {
             summaryRow.totalTons = sumOfTons.toFixed(2);
-            const totalLbs = sumOfTons * 2000;
             summaryRow.lbs = totalLbs.toFixed(0);
 
             if (sumOfSy > 0) {
@@ -127,9 +131,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
             summaryRow.rate = '';
         }
         
-        // Clear individual tons on summary row as it's a summary line
-        summaryRow.tons = '';
-
         newRows[summaryRowIndex] = summaryRow;
     }
     
@@ -277,7 +278,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                 <TableRow>
                   <TableHead className="w-[50px] sticky left-0 bg-card z-10">Row</TableHead>
                   {dataColumns.map((col) => {
-                    const isCalculated = ['lbs', 'rate', 'totalTons'].includes(col.key);
+                    const isCalculated = ['totalTons', 'lbs', 'rate'].includes(col.key);
                     return (
                         <TableHead key={col.key} className="min-w-[100px] px-2 text-center">
                             {col.label} {isCalculated && <span className="text-xs text-muted-foreground">(auto)</span>}
@@ -298,9 +299,9 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                          const key = col.key as keyof Omit<FieldBookRow, 'id'>;
                          
                          const isCalculatedIndividual = !isSummaryRow && (key === 'lbs' || key === 'rate');
-                         const isReadOnlySummary = isSummaryRow && (key === 'tons' || key === 'totalTons' || key === 'lbs' || key === 'rate');
-
-                         const isReadOnly = isCalculatedIndividual || isReadOnlySummary;
+                         const isReadOnlySummary = isSummaryRow && (key === 'totalTons' || key === 'lbs' || key === 'rate');
+                         const isManual = !isCalculatedIndividual && !isReadOnlySummary;
+                         const isReadOnly = !isManual;
 
                         return (
                           <TableCell key={col.key} className="p-1">
@@ -346,3 +347,5 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 };
 
 export default FieldBookTableSummary;
+
+    
