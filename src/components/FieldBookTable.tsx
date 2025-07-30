@@ -44,26 +44,29 @@ const columns = [
   { key: 'remarks', label: 'REMARKS' },
 ];
 
-const calculateTonnageFields = (row: FieldBookRow): FieldBookRow => {
-  const calculatedRow = { ...row };
-  const tonsValue = parseFloat(row.tons);
-  const syValue = parseFloat(row.sy);
+const calculateRowFields = (row: FieldBookRow): FieldBookRow => {
+  const newRow = { ...row };
+  const tons = parseFloat(newRow.tons);
+  const sy = parseFloat(newRow.sy);
 
-  if (!isNaN(tonsValue) && tonsValue > 0) {
-    const lbsNum = tonsValue * 2000;
-    calculatedRow.lbs = lbsNum.toFixed(0);
-    if (!isNaN(syValue) && syValue > 0) {
-      const rateNum = lbsNum / syValue;
-      calculatedRow.rate = rateNum.toFixed(2);
-    } else {
-      calculatedRow.rate = '';
-    }
+  // Calculate LBS if TONS is valid
+  if (!isNaN(tons) && tons > 0) {
+    newRow.lbs = (tons * 2000).toFixed(0);
   } else {
-    calculatedRow.lbs = '';
-    calculatedRow.rate = '';
+    newRow.lbs = '';
   }
-  return calculatedRow;
+
+  // Calculate RATE if LBS and SY are valid
+  const lbs = parseFloat(newRow.lbs);
+  if (!isNaN(lbs) && lbs > 0 && !isNaN(sy) && sy > 0) {
+    newRow.rate = (lbs / sy).toFixed(2);
+  } else {
+    newRow.rate = '';
+  }
+  
+  return newRow;
 };
+
 
 interface FieldBookTableProps {
     initialData?: FieldBookEntryDocument | null;
@@ -88,7 +91,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
                 mappedRows[index] = { ...mappedRows[index], ...row, id: index };
             }
         });
-      setRows(mappedRows);
+      setRows(mappedRows.map(calculateRowFields)); // Recalculate on load
       setProjectName(initialData.projectName || '');
       setFormId(propFormId);
       setIsEditMode(true);
@@ -105,7 +108,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
     setRows(prevRows => {
       const newRows = [...prevRows];
       const currentRow = { ...newRows[index], [field]: value };
-      newRows[index] = calculateTonnageFields(currentRow);
+      newRows[index] = calculateRowFields(currentRow);
       return newRows;
     });
   };
@@ -150,7 +153,7 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
   };
   
   const recalculateAllRows = () => {
-    setRows(prevRows => prevRows.map(row => calculateTonnageFields(row)));
+    setRows(prevRows => prevRows.map(row => calculateRowFields(row)));
      toast({
         title: "Recalculated",
         description: "All dependent fields (LBS, Rate) have been updated.",
@@ -298,3 +301,5 @@ const FieldBookTable: FC<FieldBookTableProps> = ({ initialData = null, formId: p
 };
 
 export default FieldBookTable;
+
+    
