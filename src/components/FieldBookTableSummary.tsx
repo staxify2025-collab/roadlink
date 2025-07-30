@@ -300,8 +300,10 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
                          
                          const isCalculatedIndividual = !isSummaryRow && (key === 'lbs' || key === 'rate');
                          const isReadOnlySummary = isSummaryRow && (key === 'totalTons' || key === 'lbs' || key === 'rate');
-                         const isManual = !isCalculatedIndividual && !isReadOnlySummary;
-                         const isReadOnly = !isManual;
+                         const isTonsOnSummary = isSummaryRow && key === 'tons';
+                         
+                         const isReadOnly = isCalculatedIndividual || isReadOnlySummary;
+                         const isEditable = !isReadOnly;
 
                         return (
                           <TableCell key={col.key} className="p-1">
@@ -347,5 +349,3 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 };
 
 export default FieldBookTableSummary;
-
-    
