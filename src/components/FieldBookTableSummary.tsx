@@ -96,7 +96,6 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
 
         let sumOfTons = 0;
         let sumOfSy = 0;
-        let sumOfLbs = 0;
 
         // Sum the 4 rows before the summary row
         for (let j = i; j < summaryRowIndex; j++) {
@@ -110,9 +109,10 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
         const summaryTons = parseFloat(newRows[summaryRowIndex].tons || '0');
          if (!newRows[summaryRowIndex].remarks) {
             sumOfTons += summaryTons;
+            sumOfSy += parseFloat(newRows[summaryRowIndex].sy || '0');
         }
 
-        sumOfLbs = sumOfTons * 2000;
+        const sumOfLbs = sumOfTons * 2000;
         
         const summaryRow = newRows[summaryRowIndex];
         
