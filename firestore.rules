@@ -1,0 +1,13 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow read/write access to all documents for any authenticated user.
+    // This is a simple rule to get started. For a production application,
+    // you would likely want more granular rules to restrict data access,
+    // for example, only allowing users to read and write their own data.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
