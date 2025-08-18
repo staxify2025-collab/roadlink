@@ -1,3 +1,4 @@
+
 'use server';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
@@ -116,13 +117,15 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
 }
 
 // --- Stripe Quantities ---
-export async function saveStripeQuantities(entryData: StripeQuantitiesData): Promise<string> {
+export async function saveStripeQuantities(entryData: Omit<StripeQuantitiesDocument, 'id'>): Promise<string> {
     try {
-        const docRef = await addDoc(collection(db, "stripeQuantities"), {
+        const dataToSave = {
             ...entryData,
+            reportDate: Timestamp.fromDate(new Date(entryData.reportDate + 'T00:00:00Z')),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
-        });
+        };
+        const docRef = await addDoc(collection(db, "stripeQuantities"), dataToSave);
         return docRef.id;
     } catch (e) {
         console.error("Error adding Stripe Quantities document: ", e);
@@ -133,10 +136,14 @@ export async function saveStripeQuantities(entryData: StripeQuantitiesData): Pro
 export async function updateStripeQuantities(id: string, entryData: Partial<StripeQuantitiesData>): Promise<void> {
     try {
         const entryDocRef = doc(db, "stripeQuantities", id);
-        await updateDoc(entryDocRef, {
-            ...entryData,
-            updatedAt: serverTimestamp()
-        });
+        const dataToUpdate: Record<string, any> = { ...entryData };
+
+        if (entryData.reportDate && typeof entryData.reportDate === 'string') {
+            dataToUpdate.reportDate = Timestamp.fromDate(new Date(entryData.reportDate + 'T00:00:00Z'));
+        }
+        dataToUpdate.updatedAt = serverTimestamp();
+        
+        await updateDoc(entryDocRef, dataToUpdate);
     } catch (e) {
         console.error("Error updating Stripe Quantities document: ", e);
         throw new Error("Failed to update Stripe Quantities in Firestore.");
@@ -148,7 +155,9 @@ export async function getStripeQuantitiesById(id: string): Promise<StripeQuantit
         const docRef = doc(db, "stripeQuantities", id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as StripeQuantitiesDocument;
+            const data = docSnap.data();
+            const reportDate = data.reportDate instanceof Timestamp ? data.reportDate.toDate().toISOString().split('T')[0] : data.reportDate;
+            return { id: docSnap.id, ...data, reportDate } as StripeQuantitiesDocument;
         } else {
             return null;
         }

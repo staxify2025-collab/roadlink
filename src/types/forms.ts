@@ -1,3 +1,4 @@
+
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -119,6 +120,7 @@ export interface StripeQuantitiesRow {
 
 export interface StripeQuantitiesData {
     projectName: string;
+    reportDate: string;
     rows: Omit<StripeQuantitiesRow, 'id'>[];
     createdAt: Timestamp;
     updatedAt: Timestamp;

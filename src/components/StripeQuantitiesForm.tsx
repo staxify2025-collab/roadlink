@@ -68,6 +68,7 @@ interface StripeQuantitiesFormProps {
 
 const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = null, formId: propFormId = null }) => {
   const [projectName, setProjectName] = useState('');
+  const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [rows, setRows] = useState<StripeQuantitiesRow[]>(generateInitialRows(50));
   const { toast } = useToast();
   const router = useRouter();
@@ -85,11 +86,13 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
       });
       setRows(mappedRows);
       setProjectName(initialData.projectName || '');
+      setReportDate(initialData.reportDate ? new Date(initialData.reportDate).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]);
       setFormId(propFormId);
       setIsEditMode(true);
     } else {
       setRows(generateInitialRows(50));
       setProjectName('');
+      setReportDate(new Date().toISOString().split('T')[0]);
       setFormId(null);
       setIsEditMode(false);
     }
@@ -124,7 +127,7 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
       return;
     }
 
-    const payload = { projectName, rows: nonEmptyRowsData };
+    const payload = { projectName, reportDate, rows: nonEmptyRowsData };
 
     try {
       if (formId) {
@@ -169,17 +172,29 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
             {cardTitle}
         </CardTitle>
         <CardDescription>{cardDescription}</CardDescription>
-        <div className="pt-4">
-          <Label htmlFor="projectName">Project Name/Number</Label>
-          <Input
-            id="projectName"
-            name="projectName"
-            value={projectName}
-            onChange={handleProjectNameChange}
-            placeholder="Enter project name to group entries"
-            className="max-w-md"
-            required
-          />
+        <div className="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <Label htmlFor="projectName">Project Name/Number</Label>
+                <Input
+                    id="projectName"
+                    name="projectName"
+                    value={projectName}
+                    onChange={handleProjectNameChange}
+                    placeholder="Enter project name to group entries"
+                    required
+                />
+            </div>
+            <div>
+                <Label htmlFor="reportDate">Report Date</Label>
+                <Input
+                    id="reportDate"
+                    name="reportDate"
+                    type="date"
+                    value={reportDate}
+                    onChange={(e) => setReportDate(e.target.value)}
+                    required
+                />
+            </div>
         </div>
       </CardHeader>
       <CardContent>

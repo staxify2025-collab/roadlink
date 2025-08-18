@@ -8,14 +8,19 @@ import { Loader2, AlertTriangle, Ruler } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Timestamp } from 'firebase/firestore';
 
-const formatDateSafe = (dateValue: Timestamp | undefined): string => {
-  if (!dateValue) return 'N/A';
-  try {
-    const date = dateValue.toDate();
-    return format(date, 'PPP p'); // e.g., Jun 21, 2024 4:30 PM
-  } catch (error) {
-    return 'Invalid Date';
-  }
+const formatDateSafe = (dateValue: string | Timestamp | undefined): string => {
+    if (!dateValue) return 'N/A';
+    try {
+        const d = (dateValue instanceof Timestamp) ? dateValue.toDate() : new Date(dateValue);
+        // If the date is already a string like '2024-07-26', new Date() will parse it in UTC if no timezone is present. 
+        // Adding 'T00:00:00' makes the intent clear.
+        const date = (typeof dateValue === 'string' && !dateValue.includes('T'))
+            ? new Date(dateValue + 'T00:00:00')
+            : d;
+        return format(date, 'PPP'); // e.g., Jul 26, 2024
+    } catch (e) {
+        return 'Invalid Date';
+    }
 };
 
 const columns = [
@@ -101,7 +106,7 @@ export default function PrintStripeQuantitiesPage() {
         </h1>
         <div className="flex justify-between mt-2 text-sm text-gray-600">
           <span>Project: {entry.projectName}</span>
-          <span>Last Updated: {formatDateSafe(entry.updatedAt)}</span>
+          <span>Date: {formatDateSafe(entry.reportDate)}</span>
         </div>
       </header>
 
