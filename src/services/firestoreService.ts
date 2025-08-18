@@ -1,8 +1,7 @@
-
 'use server';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, ProjectPhotoReportData, ProjectPhotoReportDocument, FieldBookEntryData, DashboardEntry } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, ProjectPhotoReportData, ProjectPhotoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -116,6 +115,49 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
     }
 }
 
+// --- Stripe Quantities ---
+export async function saveStripeQuantities(entryData: StripeQuantitiesData): Promise<string> {
+    try {
+        const docRef = await addDoc(collection(db, "stripeQuantities"), {
+            ...entryData,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        });
+        return docRef.id;
+    } catch (e) {
+        console.error("Error adding Stripe Quantities document: ", e);
+        throw new Error("Failed to save Stripe Quantities to Firestore.");
+    }
+}
+
+export async function updateStripeQuantities(id: string, entryData: Partial<StripeQuantitiesData>): Promise<void> {
+    try {
+        const entryDocRef = doc(db, "stripeQuantities", id);
+        await updateDoc(entryDocRef, {
+            ...entryData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating Stripe Quantities document: ", e);
+        throw new Error("Failed to update Stripe Quantities in Firestore.");
+    }
+}
+
+export async function getStripeQuantitiesById(id: string): Promise<StripeQuantitiesDocument | null> {
+    try {
+        const docRef = doc(db, "stripeQuantities", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as StripeQuantitiesDocument;
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error fetching Stripe Quantities by ID: ", e);
+        throw new Error("Failed to fetch Stripe Quantities from Firestore.");
+    }
+}
+
 // --- Defect Reports (Video/Photo) ---
 export async function saveDefectReport(reportData: DefectReportData): Promise<string> {
     try {
@@ -211,6 +253,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "fieldBookSummaryEntries", type: "Field Book" as const },
         { name: "defectReports", type: "Defect Report" as const },
         { name: "projectPhotoReports", type: "Project Photos" as const },
+        { name: "stripeQuantities", type: "Stripe Quantities" as const },
     ];
 
     const allEntries: DashboardEntry[] = [];
@@ -223,21 +266,25 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         snapshot.forEach(doc => {
             const data = doc.data();
 
-            // All documents must have updatedAt and projectName for this to be stable.
-            // These fields are now enforced in the save/update functions.
             if (data.updatedAt && data.projectName) {
-                 const entry: DashboardEntry = {
-                    id: doc.id,
-                    type: type,
-                    projectName: data.projectName,
-                    updatedAt: data.updatedAt,
-                    // Add specific fields needed for display
-                    ...(type === 'ALDOT BC-101' && { inspectorName: data.inspectorName || '' }),
-                    ...(type === 'Field Book' && { rows: data.rows || [], entryType: data.entryType }),
-                    ...(type === 'Defect Report' && { title: data.title, attachmentCount: data.attachments?.length || 0 }),
-                    ...(type === 'Project Photos' && { attachmentCount: data.attachments?.length || 0 }),
-                };
-                allEntries.push(entry);
+                 let entry: DashboardEntry | null = null;
+                 if (type === 'ALDOT BC-101') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, inspectorName: data.inspectorName || '' };
+                 } else if (type === 'Field Book') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rows: data.rows || [], entryType: data.entryType };
+                 } else if (type === 'Defect Report') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, title: data.title, attachmentCount: data.attachments?.length || 0 };
+                 } else if (type === 'Project Photos') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, attachmentCount: data.attachments?.length || 0 };
+                 } else if (type === 'Stripe Quantities') {
+                    const rows = (data.rows || []) as StripeQuantitiesRow[];
+                    const totalMileage = rows.reduce((sum, row) => sum + parseFloat(row.mileage || '0'), 0);
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rowCount: rows.length, totalMileage };
+                 }
+                
+                if (entry) {
+                    allEntries.push(entry);
+                }
             }
         });
     }
@@ -252,7 +299,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         grouped[projectName].push(entry);
     }
 
-    // Sort entries within each project group by date (already sorted by query, but good practice)
+    // Sort entries within each project group by date
     for(const projectName in grouped) {
         grouped[projectName].sort((a, b) => {
             const dateA = a.updatedAt;
@@ -260,7 +307,6 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
             if (dateA instanceof Timestamp && dateB instanceof Timestamp) {
                 return dateB.toMillis() - dateA.toMillis();
             }
-            // Fallback for just-created items that might not have a Timestamp object yet
             return new Date(dateB as any).getTime() - new Date(dateA as any).getTime();
         });
     }

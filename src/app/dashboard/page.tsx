@@ -5,7 +5,7 @@ import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon } from 'lucide-react';
+import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon, Ruler } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
@@ -51,6 +51,8 @@ const getEntryDetails = (entry: DashboardEntry) => {
             return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachmentCount} photos` };
         case 'Project Photos':
             return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date, info: `${entry.attachmentCount} photos` };
+        case 'Stripe Quantities':
+            return { icon: <Ruler className="h-5 w-5 text-primary" />, date, info: `${entry.rowCount} rows, ${entry.totalMileage.toFixed(2)} total miles` };
     }
 }
 
@@ -97,6 +99,9 @@ export default function DashboardPage() {
       case 'Project Photos':
         path = `/project-photos/edit/${entry.id}`;
         break;
+      case 'Stripe Quantities':
+        path = `/stripe-quantities/edit/${entry.id}`;
+        break;
       default:
         toast({
           variant: "destructive",
@@ -121,6 +126,9 @@ export default function DashboardPage() {
             printUrl = entry.entryType === 'summary' 
                 ? `/field-book-summary/${entry.id}/print` 
                 : `/field-book/${entry.id}/print`;
+            break;
+        case 'Stripe Quantities':
+            printUrl = `/stripe-quantities/${entry.id}/print`;
             break;
         default:
             return;
@@ -189,7 +197,7 @@ export default function DashboardPage() {
                                         <TableBody>
                                             {projects[projectName].map((entry) => {
                                                 const details = getEntryDetails(entry);
-                                                const canPrint = entry.type === 'Defect Report' || entry.type === 'ALDOT BC-101' || entry.type === 'Field Book';
+                                                const canPrint = ['Defect Report', 'ALDOT BC-101', 'Field Book', 'Stripe Quantities'].includes(entry.type);
                                                 return (
                                                     <TableRow key={`${entry.type}-${entry.id}`}>
                                                         <TableCell className="font-medium flex items-center gap-2">

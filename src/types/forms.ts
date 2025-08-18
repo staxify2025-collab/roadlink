@@ -1,4 +1,3 @@
-
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -108,17 +107,39 @@ export interface ProjectPhotoReportDocument extends ProjectPhotoReportData {
   id: string; // Firestore document ID
 }
 
+// For StripeQuantitiesForm.tsx
+export interface StripeQuantitiesRow {
+  id: number;
+  stations: string;
+  footage: string;
+  mileage: string;
+  type: string;
+  color: string;
+}
+
+export interface StripeQuantitiesData {
+    projectName: string;
+    rows: Omit<StripeQuantitiesRow, 'id'>[];
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+}
+
+export interface StripeQuantitiesDocument extends StripeQuantitiesData {
+    id: string;
+}
+
 
 // This is the unified, simplified type for the dashboard.
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Project Photos';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Project Photos' | 'Stripe Quantities';
     projectName: string;
     updatedAt: Timestamp;
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
     { type: 'Defect Report', title: string, attachmentCount: number } |
-    { type: 'Project Photos', attachmentCount: number }
+    { type: 'Project Photos', attachmentCount: number } |
+    { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );

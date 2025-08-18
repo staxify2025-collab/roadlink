@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image, Ruler } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -33,6 +33,12 @@ const features = [
     description: 'Field notes with automatic 5-ticket summary calculations.',
     href: '/field-book-summary',
     icon: <ListChecks className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Stripe Quantities',
+    description: 'Calculate stripe quantities from station numbers.',
+    href: '/stripe-quantities',
+    icon: <Ruler className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Tonnage Calculator',
