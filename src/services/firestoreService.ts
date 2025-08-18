@@ -1,5 +1,4 @@
-
-
+"use client";
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
 import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, ProjectPhotoReportData, ProjectPhotoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
@@ -168,7 +167,7 @@ export async function getStripeQuantitiesById(id: string): Promise<StripeQuantit
 }
 
 // --- Defect Reports (Video/Photo) ---
-export async function saveDefectReport(reportData: DefectReportData): Promise<string> {
+export async function saveDefectReport(reportData: Partial<DefectReportData>): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, "defectReports"), {
         ...reportData,
@@ -266,8 +265,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
     ];
 
     const allEntries: DashboardEntry[] = [];
-
-    for (const { name, type } of collectionsToFetch) {
+    const allPromises = collectionsToFetch.map(async ({ name, type }) => {
         const collRef = collection(db, name);
         const q = query(collRef, orderBy("updatedAt", "desc"), limit(100));
         const snapshot = await getDocs(q);
@@ -282,7 +280,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                  } else if (type === 'Field Book') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rows: data.rows || [], entryType: data.entryType };
                  } else if (type === 'Defect Report') {
-                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, title: data.title, attachmentCount: data.attachments?.length || 0 };
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, title: data.title, attachments: data.attachments || [] };
                  } else if (type === 'Project Photos') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, attachmentCount: data.attachments?.length || 0 };
                  } else if (type === 'Stripe Quantities') {
@@ -296,7 +294,9 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                 }
             }
         });
-    }
+    });
+
+    await Promise.all(allPromises);
     
     // Group by project name
     const grouped: Record<string, DashboardEntry[]> = {};

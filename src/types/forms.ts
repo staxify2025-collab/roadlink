@@ -1,4 +1,3 @@
-
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -85,8 +84,8 @@ export interface DefectReportData {
   reportDate: string; // ISO String
   inspectorName: string;
   attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt: any;
+  updatedAt: any;
 }
 
 export interface DefectReportDocument extends DefectReportData {
@@ -141,7 +140,7 @@ export type DashboardEntry = {
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
-    { type: 'Defect Report', title: string, attachmentCount: number } |
+    { type: 'Defect Report', title: string, attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[] } |
     { type: 'Project Photos', attachmentCount: number } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );

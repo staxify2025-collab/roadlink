@@ -10,10 +10,11 @@ import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import type { MediaAttachment, DefectReportData, DefectReportDocument } from '@/types/forms';
-import { getDownloadURL, ref as storageRef, uploadBytesResumable, type UploadTaskSnapshot, deleteObject } from 'firebase/storage';
-import { storage } from '@/lib/firebase';
 import { saveDefectReport, updateDefectReport } from '@/services/firestoreService';
 import { useRouter } from 'next/navigation';
+import { uploadPhoto } from '@/lib/upload';
+import { deleteObject, ref as storageRef } from 'firebase/storage';
+import { storage } from '@/lib/firebase';
 
 interface DefectReportSectionProps {
   initialData?: DefectReportDocument | null;
@@ -26,6 +27,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
   const [inspectorName, setInspectorName] = useState('');
   const [projectName, setProjectName] = useState('');
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
+  const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
   
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
@@ -55,55 +57,27 @@ export default function DefectReportSection({ initialData = null, formId: propFo
       setIsEditMode(true);
     }
   }, [initialData, propFormId]);
-
-  const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
   
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    if (!formId) {
-      toast({ variant: 'destructive', title: 'Save Required', description: 'Please save the report details before adding photos.' });
-      return;
-    }
-
     if (e.target.files) {
-      const files = Array.from(e.target.files);
-      await addFilesToAttachments(files);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ''; // Reset file input
-      }
-    }
-  };
-  
-  const addFilesToAttachments = async (files: File[]) => {
-     for (const file of files) {
-        if (!file.type.startsWith('image/')) {
-            toast({ variant: 'destructive', title: 'Invalid File Type', description: `${file.name} is not an image.` });
-            continue;
+        const selectedFiles = Array.from(e.target.files);
+        setFilesToUpload(prev => [...prev, ...selectedFiles]);
+
+        for (const file of selectedFiles) {
+            const newAttachment: MediaAttachment = {
+              id: crypto.randomUUID(),
+              type: 'image',
+              fileName: file.name,
+              fileUrl: URL.createObjectURL(file), // For local preview
+              notes: '',
+              storagePath: '',
+            };
+            setAttachments(prev => [...prev, newAttachment]);
         }
-
-        const fileUrl = await fileToDataUri(file);
-        const attachmentId = crypto.randomUUID();
-
-        const newAttachment: MediaAttachment = {
-          id: attachmentId,
-          type: 'image',
-          fileName: file.name,
-          fileUrl: fileUrl,
-          notes: '',
-          storagePath: '',
-        };
-        
-        setAttachments(prev => [...prev, newAttachment]);
-        await uploadFile(attachmentId, file);
-     }
-     // After all files are uploaded (or attempted), save the report
-     await handleSaveReport();
+    }
+    if (fileInputRef.current) {
+        fileInputRef.current.value = ''; // Reset file input
+    }
   };
   
   const triggerFileInput = (capture: boolean = false) => {
@@ -117,125 +91,92 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     }
   };
 
-  const uploadFile = (attachmentId: string, file: File) => {
-    return new Promise<void>((resolve, reject) => {
-      if (!formId) {
-        console.error("Form ID is missing, cannot upload file.");
-        toast({ variant: "destructive", title: "Error", description: "Cannot upload file without a saved report." });
-        reject(new Error("Form ID is missing."));
-        return;
-      }
-      const filePath = `defect-reports/${formId}/${new Date().getTime()}-${file.name}`;
-      const sRef = storageRef(storage, filePath);
-      const uploadTask = uploadBytesResumable(sRef, file);
-
-      uploadTask.on('state_changed',
-        (snapshot: UploadTaskSnapshot) => {
-          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          setUploadProgress(prev => ({ ...prev, [attachmentId]: progress }));
-        },
-        (error) => {
-          console.error("Upload error:", error);
-          toast({ variant: "destructive", title: "Upload Failed", description: `Failed to upload ${file.name}.` });
-          setUploadProgress(prev => {
-            const newProgress = {...prev};
-            delete newProgress[attachmentId];
-            return newProgress;
-          });
-          // Also remove the failed attachment from the UI
-          setAttachments(prev => prev.filter(att => att.id !== attachmentId));
-          reject(error);
-        },
-        () => {
-          getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-            setAttachments(prev => prev.map(att => 
-              att.id === attachmentId ? { ...att, storagePath: downloadURL } : att
-            ));
-            setUploadProgress(prev => ({ ...prev, [attachmentId]: 100 }));
-            resolve();
-          }).catch(reject);
-        }
-      );
-    });
-  };
-  
   const handleRemoveAttachment = async (id: string) => {
-    const attachment = attachments.find(att => att.id === id);
-    if (!attachment) return;
+    const attachmentToRemove = attachments.find(att => att.id === id);
+    if (!attachmentToRemove) return;
 
-    if (attachment.storagePath) {
+    // If it's an already uploaded file, delete from storage
+    if (attachmentToRemove.storagePath) {
         try {
-            const fileRef = storageRef(storage, attachment.storagePath);
+            const fileRef = storageRef(storage, attachmentToRemove.storagePath);
             await deleteObject(fileRef);
         } catch (error: any) {
             if (error.code !== 'storage/object-not-found') {
                 console.error("Error deleting file from storage:", error);
                 toast({ variant: "destructive", title: "Deletion Failed", description: "Could not remove file from cloud storage." });
-                return; // Stop if we can't delete from storage
+                return;
             }
         }
     }
     
-    // Revoke object URL to prevent memory leaks if it's a local preview
-    if (attachment.fileUrl.startsWith('blob:') || attachment.fileUrl.startsWith('data:')) {
-      URL.revokeObjectURL(attachment.fileUrl);
-    }
-    
-    // Update state and save the change
-    const updatedAttachments = attachments.filter(att => att.id !== id);
-    setAttachments(updatedAttachments);
-    setUploadProgress(prev => {
-        const newProgress = {...prev};
-        delete newProgress[id];
-        return newProgress;
-    });
+    setAttachments(prev => prev.filter(att => att.id !== id));
+    // Also remove from files to be uploaded if it hasn't been uploaded yet
+    setFilesToUpload(prev => prev.filter(file => file.name !== attachmentToRemove.fileName));
 
-    // Trigger save after removal
-    await handleSaveReport(updatedAttachments);
+    // If it was already on the server, we need to save the report to update the attachments list
+    if (attachmentToRemove.storagePath) {
+        const updatedAttachments = attachments
+            .filter(att => att.id !== id)
+            .map(({ id, fileUrl, ...rest }) => rest)
+            .filter(att => att.storagePath);
+            
+        await handleSaveReport(updatedAttachments);
+    }
   };
 
   const handleNoteChange = (id: string, value: string) => {
     setAttachments(prev => prev.map(att => att.id === id ? { ...att, notes: value } : att));
   };
   
-  const handleSaveReport = async (attachmentsToSave?: MediaAttachment[]) => {
+  const handleSaveReport = async (existingAttachments?: Omit<MediaAttachment, 'id' | 'fileUrl'>[]) => {
     if (!title || !reportDate || !inspectorName || !projectName) {
       setError("Please fill in all required report details (Project Name, Title, Date, Inspector Name).");
-      return;
-    }
-
-    const currentAttachments = attachmentsToSave || attachments;
-    const allUploaded = currentAttachments.every(att => uploadProgress[att.id] === 100 || att.storagePath);
-    if (!allUploaded) {
-      setError("Some files are still uploading. Please wait for all uploads to complete before saving.");
       return;
     }
     
     setIsSaving(true);
     setError(null);
     
-    const attachmentsForFirestore = currentAttachments.map(({ id, fileUrl, ...rest }) => rest).filter(att => att.storagePath);
-    
-    const reportData: DefectReportData = {
-      title,
-      reportDate,
-      inspectorName,
-      projectName,
-      attachments: attachmentsForFirestore
-    };
+    let uploadedPhotos: Omit<MediaAttachment, 'id' | 'fileUrl'>[] = existingAttachments || attachments
+        .filter(a => a.storagePath) // Keep already uploaded photos
+        .map(({ id, fileUrl, ...rest }) => rest);
 
     try {
+      // Upload new files
+      for (const file of filesToUpload) {
+          const { url, path } = await uploadPhoto(file, 'inspections');
+          // Find the corresponding local attachment to get the notes
+          const localAttachment = attachments.find(a => a.fileName === file.name && !a.storagePath);
+          uploadedPhotos.push({ 
+              type: 'image',
+              fileName: file.name,
+              storagePath: url, // Use the public URL as the storagePath to simplify display
+              notes: localAttachment?.notes || '',
+          });
+      }
+      
+      const reportData: DefectReportData = {
+        title,
+        reportDate,
+        inspectorName,
+        projectName,
+        attachments: uploadedPhotos,
+        createdAt: initialData?.createdAt || new Date(),
+        updatedAt: new Date()
+      };
+
       if (formId) {
         await updateDefectReport(formId, reportData);
         toast({ title: "Report Updated", description: "Your defect report has been successfully updated." });
       } else {
-        const newId = await saveDefectReport({ ...reportData, attachments: [] });
-        toast({ title: "Report Saved", description: "Your new defect report has been created. You can now add photos." });
+        const newId = await saveDefectReport(reportData);
+        toast({ title: "Report Saved", description: "Your new defect report has been created." });
         router.push(`/reports/edit/${newId}`);
       }
+      setFilesToUpload([]); // Clear the upload queue
     } catch (err) {
       console.error("Failed to save report:", err);
-      toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save the report to the database.' });
+      toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save the report.' });
     } finally {
       setIsSaving(false);
     }
@@ -251,7 +192,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
           {isEditMode ? "Edit Defect Report" : "Create Defect Report"}
         </CardTitle>
         <CardDescription>
-          {isEditMode ? `Editing report ID: ${formId}` : "Fill out details and save the report before adding photos."}
+          {isEditMode ? `Editing report ID: ${formId}` : "Fill out details, attach photos, and save the report."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -280,33 +221,20 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                 <Input id="reportDate" type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} required />
             </div>
         </div>
-        
-        {isEditMode && (
-          <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
-            {isSaving ? (
-              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
-            ) : (
-              <><Save className="mr-2 h-4 w-4" /> Save Details & Notes</>
-            )}
-          </Button>
-        )}
 
         <Card>
             <CardHeader>
                 <CardTitle className="text-lg">Photo Attachments</CardTitle>
                  <CardDescription>
-                    {isEditMode 
-                        ? "Capture photos with your device camera or upload from your library. Notes can be added for each photo."
-                        : "Save the report first to enable photo uploads."
-                    }
+                    Capture photos with your device camera or upload from your library. Notes can be added for each photo.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1" disabled={!isEditMode || isSaving || isUploading}>
+                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1" disabled={isSaving || isUploading}>
                         <Smartphone className="mr-2 h-4 w-4" /> Capture Photo
                     </Button>
-                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1" disabled={!isEditMode || isSaving || isUploading}>
+                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1" disabled={isSaving || isUploading}>
                         <UploadCloud className="mr-2 h-4 w-4" /> Upload Photo(s)
                     </Button>
                     <Input ref={fileInputRef} id="file-upload" type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
@@ -341,19 +269,15 @@ export default function DefectReportSection({ initialData = null, formId: propFo
             </CardContent>
         </Card>
       </CardContent>
-      {!isEditMode && (
-          <CardFooter>
-            <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving}>
+        <CardFooter>
+            <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
               {isSaving ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</>
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Report...</>
               ) : (
-                <><Save className="mr-2 h-4 w-4" /> Save Report & Add Photos</>
+                <><Save className="mr-2 h-4 w-4" /> Save Report & Photos</>
               )}
             </Button>
         </CardFooter>
-      )}
     </Card>
   );
 };
-
-    

@@ -1,4 +1,3 @@
-
 "use client";
 import { useEffect, useState } from 'react';
 import AppLayout from '@/components/layout/AppLayout';
@@ -21,6 +20,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import type { Timestamp } from 'firebase/firestore';
+import NextImage from 'next/image';
 
 const formatDateSafe = (dateValue: any): string => {
   if (!dateValue) return 'N/A';
@@ -48,7 +48,14 @@ const getEntryDetails = (entry: DashboardEntry) => {
                 info: `${entry.rows.length} rows` 
             };
         case 'Defect Report':
-            return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachmentCount} photos` };
+             const thumbnails = (
+                <div className="flex gap-1 mt-1">
+                    {entry.attachments.slice(0, 4).map((att, idx) => (
+                        <NextImage key={idx} src={att.storagePath} alt={att.fileName} width={32} height={32} className="w-8 h-8 object-cover rounded-sm" />
+                    ))}
+                </div>
+            );
+            return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachments.length} photos`, thumbnails };
         case 'Project Photos':
             return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date, info: `${entry.attachmentCount} photos` };
         case 'Stripe Quantities':
@@ -201,10 +208,13 @@ export default function DashboardPage() {
                                                 return (
                                                     <TableRow key={`${entry.type}-${entry.id}`}>
                                                         <TableCell className="font-medium flex items-center gap-2">
-                                                            {details.icon} {entry.type}
+                                                            {details?.icon} {entry.type}
                                                         </TableCell>
-                                                        <TableCell>{details.date}</TableCell>
-                                                        <TableCell>{details.info}</TableCell>
+                                                        <TableCell>{details?.date}</TableCell>
+                                                        <TableCell>
+                                                            {details?.info}
+                                                            {details && 'thumbnails' in details && details.thumbnails}
+                                                        </TableCell>
                                                         <TableCell className="text-right space-x-2">
                                                             <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry)}>
                                                                 <Edit className="mr-1 h-4 w-4" /> View/Edit
