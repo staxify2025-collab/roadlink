@@ -17,12 +17,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && pathname !== '/login') {
+    // AuthProvider now handles redirection, but this remains a safeguard
+    // specifically for pages wrapped in this layout.
+    if (!isLoading && !isAuthenticated) {
       router.replace('/login');
     }
-  }, [isAuthenticated, isLoading, pathname, router]);
+  }, [isAuthenticated, isLoading, router]);
 
-  if (isLoading || (!isAuthenticated && pathname !== '/login')) {
+  // Show a loading screen while auth state is being determined.
+  // This prevents a flicker of the page before the redirect can happen.
+  if (isLoading || !isAuthenticated) {
     return (
       <div className="flex flex-col min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -31,16 +35,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
     );
   }
   
-  // If authenticated or on the login page itself (though login page doesn't use AppLayout typically)
-  // This check allows AppLayout to be potentially used by login if needed, without loop.
-  // However, our login page has its own minimal layout.
-  if (!isAuthenticated && pathname !== '/login') {
-    // This case should ideally not be hit if the useEffect redirect works,
-    // but it's a fallback or if routing is happening very fast.
-    return null; // Or a loading/redirecting state
-  }
-
-
+  // If we've passed the loading state and the user is authenticated, render the layout.
   return (
     <div className="flex flex-col min-h-screen">
       <AppHeader />

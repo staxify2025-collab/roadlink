@@ -1,67 +1,77 @@
 
 "use client";
 
-import type { ReactNode} from 'react';
+import type { ReactNode } from 'react';
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, type User } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 
 interface AuthContextType {
+  user: User | null;
   isAuthenticated: boolean;
-  login: (redirectPath?: string) => void;
-  logout: () => void;
+  login: (email: string, pass: string) => Promise<void>;
+  signup: (email: string, pass: string) => Promise<void>;
+  logout: () => Promise<void>;
   isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const AUTH_KEY = 'roadlink_auth_status';
+const auth = getAuth(app);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true); // Check initial auth status
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    try {
-      const storedAuthStatus = localStorage.getItem(AUTH_KEY);
-      if (storedAuthStatus === 'true') {
-        setIsAuthenticated(true);
-      }
-    } catch (error) {
-      console.warn('Could not access localStorage for auth status:', error);
-    }
-    setIsLoading(false);
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setIsLoading(false);
+    });
+    return () => unsubscribe();
   }, []);
 
+  const isAuthenticated = !!user;
+
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && pathname !== '/login') {
+    // If loading is finished and user is not authenticated, and they are not on the login or signup page, redirect them.
+    if (!isLoading && !isAuthenticated && pathname !== '/login' && pathname !== '/signup') {
       router.push('/login');
+    }
+     // If user is authenticated and tries to visit login/signup, redirect to dashboard.
+    if (!isLoading && isAuthenticated && (pathname === '/login' || pathname === '/signup')) {
+        router.push('/');
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
-  const login = (redirectPath: string = '/') => {
-    setIsAuthenticated(true);
-    try {
-      localStorage.setItem(AUTH_KEY, 'true');
-    } catch (error) {
-      console.warn('Could not set auth status in localStorage:', error);
-    }
-    router.push(redirectPath);
+  const login = async (email: string, pass: string) => {
+    await signInWithEmailAndPassword(auth, email, pass);
+    router.push('/');
   };
 
-  const logout = () => {
-    setIsAuthenticated(false);
-    try {
-      localStorage.removeItem(AUTH_KEY);
-    } catch (error) {
-      console.warn('Could not remove auth status from localStorage:', error);
-    }
+  const signup = async (email: string, pass: string) => {
+    await createUserWithEmailAndPassword(auth, email, pass);
+    router.push('/');
+  };
+
+  const logout = async () => {
+    await signOut(auth);
     router.push('/login');
   };
 
+  const value = {
+    user,
+    isAuthenticated,
+    login,
+    signup,
+    logout,
+    isLoading,
+  };
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout, isLoading }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
