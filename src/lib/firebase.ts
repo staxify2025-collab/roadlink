@@ -5,15 +5,20 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
-// COPY from Firebase Console → Project settings → Your apps → Web app
+// --- IMPORTANT ---
+// Replace the following with your actual Firebase project configuration.
+// This is a placeholder configuration and will not work.
+// You can find your configuration in the Firebase Console:
+// Project settings > Your apps > Web app > Firebase SDK snippet > Config
 const firebaseConfig = {
-  apiKey: 'AIzaSyAaI2lIoFrPqTwUt_UXgvqKKXAL6v6do_4',
-  authDomain: 'roadlink-2400-p8blo.firebaseapp.com',
-  projectId: 'roadlink-2400-p8blo',
-  storageBucket: 'roadlink-2400-p8blo.firebasestorage.app',
-  messagingSenderId: '999285188914',
-  appId: '1:999285188914:web:17dfe332a87397530cd17b',
+  apiKey: "AIzaSyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+  authDomain: "your-project-id.firebaseapp.com",
+  projectId: "your-project-id",
+  storageBucket: "your-project-id.appspot.com",
+  messagingSenderId: "your-sender-id",
+  appId: "1:your-sender-id:web:your-app-id"
 };
+
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
