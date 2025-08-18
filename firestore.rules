@@ -2,14 +2,17 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow any authenticated user to read/write their own data.
+    
+    // This rule allows collection group queries for the dashboard.
+    // It is required because the dashboard queries multiple collections at once.
+    match /{path=**}/{collectionId}/{document=**} {
+      allow list: if request.auth != null;
+    }
+
+    // --- Document Specific Rules ---
+    // These rules control access to individual documents.
+
     match /aldotForms/{formId} {
-      allow read, write: if request.auth != null;
-    }
-    match /defectReports/{reportId} {
-      allow read, write: if request.auth != null;
-    }
-    match /projectPhotoReports/{reportId} {
       allow read, write: if request.auth != null;
     }
     match /fieldBookEntries/{entryId} {
@@ -18,8 +21,14 @@ service cloud.firestore {
     match /fieldBookSummaryEntries/{entryId} {
       allow read, write: if request.auth != null;
     }
-    match /stripeQuantities/{entryId} {
+    match /defectReports/{reportId} {
       allow read, write: if request.auth != null;
+    }
+    match /projectPhotoReports/{reportId} {
+      allow read, write: if request.auth != null;
+    }
+    match /stripeQuantities/{entryId} {
+        allow read, write: if request.auth != null;
     }
   }
 }
