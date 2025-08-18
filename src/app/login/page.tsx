@@ -64,7 +64,6 @@ export default function LoginPage() {
         </form>
       </Card>
       <p className="mt-8 text-xs text-center text-muted-foreground">
-        This is a mock login for demonstration purposes. <br/> No actual authentication is performed.
          © {new Date().getFullYear()} RoadLink 2400.
       </p>
     </div>
