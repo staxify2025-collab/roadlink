@@ -1,27 +1,21 @@
 // src/lib/firebase.ts
-import { initializeApp, getApp, getApps } from 'firebase/app';
+'use client';
+
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import 'dotenv/config';
 
-// Your web app's Firebase configuration
-// These will be populated from environment variables
+// COPY from Firebase Console → Project settings → Your apps → Web app
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: 'AIzaSyAaI2lIoFrPqTwUt_UXgvqKKXAL6v6do_4',
+  authDomain: 'roadlink-2400-p8blo.firebaseapp.com',
+  projectId: 'roadlink-2400-p8blo',
+  storageBucket: 'roadlink-2400-p8blo.firebasestorage.app',
+  messagingSenderId: '999285188914',
+  appId: '1:999285188914:web:17dfe332a87397530cd17b',
 };
 
-// Initialize Firebase
-let app;
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig);
-} else {
-  app = getApp();
-}
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 const db = getFirestore(app);
 const storage = getStorage(app);

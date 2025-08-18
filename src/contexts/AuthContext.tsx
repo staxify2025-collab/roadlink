@@ -1,23 +1,33 @@
-
 "use client";
 
-import type { ReactNode } from 'react';
-import { createContext, useContext, useState, useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, type User } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import {
+  getAuth,
+  setPersistence,
+  browserLocalPersistence,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  type User,
+} from "firebase/auth";
+import { app } from "@/lib/firebase";
 
-interface AuthContextType {
+type AuthContextType = {
   user: User | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   signup: (email: string, pass: string) => Promise<void>;
   logout: () => Promise<void>;
-  isLoading: boolean;
-}
+};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-const auth = getAuth(app);
+const auth = getAuth(app); // single app instance
+
+const PUBLIC_ROUTES = new Set<string>(["/login", "/signup", "/reset-password"]);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -25,62 +35,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
+  // init persistence then subscribe
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setIsLoading(false);
-    });
-    return () => unsubscribe();
+    let unsub = () => {};
+    setPersistence(auth, browserLocalPersistence)
+      .catch(() => {}) // ignore if blocked; default persistence will be used
+      .finally(() => {
+        unsub = onAuthStateChanged(auth, (u) => {
+          setUser(u);
+          setIsLoading(false);
+        });
+      });
+    return () => unsub();
   }, []);
 
   const isAuthenticated = !!user;
 
+  // route guard
   useEffect(() => {
-    // If loading is finished and user is not authenticated, and they are not on the login or signup page, redirect them.
-    if (!isLoading && !isAuthenticated && pathname !== '/login' && pathname !== '/signup') {
-      router.push('/login');
+    if (isLoading || !pathname) return;
+    const isPublic = PUBLIC_ROUTES.has(pathname);
+    if (!isAuthenticated && !isPublic) {
+      router.push("/login");
+      return;
     }
-     // If user is authenticated and tries to visit login/signup, redirect to dashboard.
-    if (!isLoading && isAuthenticated && (pathname === '/login' || pathname === '/signup')) {
-        router.push('/');
+    if (isAuthenticated && isPublic) {
+      router.push("/");
     }
   }, [isAuthenticated, isLoading, pathname, router]);
 
   const login = async (email: string, pass: string) => {
     await signInWithEmailAndPassword(auth, email, pass);
-    router.push('/');
+    router.push("/");
   };
 
   const signup = async (email: string, pass: string) => {
     await createUserWithEmailAndPassword(auth, email, pass);
-    router.push('/');
+    router.push("/");
   };
 
   const logout = async () => {
     await signOut(auth);
-    router.push('/login');
+    router.push("/login");
   };
 
-  const value = {
-    user,
-    isAuthenticated,
-    login,
-    signup,
-    logout,
-    isLoading,
-  };
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, isAuthenticated, isLoading, login, signup, logout }),
+    [user, isAuthenticated, isLoading]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
+  return ctx;
 }
