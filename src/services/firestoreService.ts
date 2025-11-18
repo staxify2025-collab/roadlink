@@ -1,3 +1,4 @@
+
 "use client";
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
@@ -45,12 +46,16 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const data = docSnap.data();
-            const formDate = data.date instanceof Timestamp ? data.date.toDate().toISOString().split('T')[0] : data.date;
+            // Return full ISO string for robust parsing on client, especially for print page.
+            const formDate = data.date instanceof Timestamp ? data.date.toDate().toISOString() : data.date;
 
             return { 
                 id: docSnap.id, 
                 ...data,
-                date: formDate,
+                // For form inputs, we still only want the YYYY-MM-DD part.
+                date: formDate.split('T')[0],
+                // Add full date for other uses like printing
+                fullDate: formDate,
             } as AldotFormData;
         } else {
             return null;

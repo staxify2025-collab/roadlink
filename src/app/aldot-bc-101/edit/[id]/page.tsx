@@ -76,5 +76,3 @@ export default function EditAldotBc101Page() {
     </AppLayout>
   );
 }
-
-    

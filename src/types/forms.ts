@@ -1,3 +1,4 @@
+
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 
@@ -35,7 +36,8 @@ export interface FieldBookEntryDocument extends FieldBookEntryData {
 export interface AldotFormData {
   id: string; // Firestore document ID, added when fetching
   projectName: string;
-  date: string | Timestamp; // Allow both for form input (string) and Firestore (Timestamp)
+  date: string; // YYYY-MM-DD string for input
+  fullDate?: string; // Full ISO string for reliable parsing
   dayOfWeek: string;
   weather: string;
   tempHigh: string;
