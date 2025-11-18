@@ -1,10 +1,12 @@
+
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import AppLayout from '@/components/layout/AppLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon, Ruler } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon, Ruler, Search, X } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui/accordion"
 import type { Timestamp } from 'firebase/firestore';
 import NextImage from 'next/image';
+import { useDebounce } from 'use-debounce';
 
 const formatDateSafe = (dateValue: any): string => {
   if (!dateValue) return 'N/A';
@@ -67,6 +70,8 @@ export default function DashboardPage() {
   const [projects, setProjects] = useState<Record<string, DashboardEntry[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery] = useDebounce(searchQuery, 300);
   
   const { toast } = useToast();
   const router = useRouter();
@@ -90,6 +95,17 @@ export default function DashboardPage() {
 
     fetchAllData();
   }, [toast]);
+
+  const filteredProjectNames = useMemo(() => {
+    if (!debouncedSearchQuery) {
+      return [];
+    }
+    return Object.keys(projects)
+      .filter(projectName => 
+        projectName.toLowerCase().includes(debouncedSearchQuery.toLowerCase())
+      )
+      .sort();
+  }, [debouncedSearchQuery, projects]);
 
   const handleViewEntry = (entry: DashboardEntry) => {
     let path = '';
@@ -165,9 +181,7 @@ export default function DashboardPage() {
         </AppLayout>
     );
   }
-
-  const projectNames = Object.keys(projects).sort();
-
+  
   return (
     <AppLayout>
       <div className="space-y-8">
@@ -176,17 +190,40 @@ export default function DashboardPage() {
                 <CardTitle className="text-2xl font-semibold flex items-center gap-2">
                 Project Dashboard
                 </CardTitle>
-                <CardDescription>All entries are now grouped by project name. Unnamed projects are listed under "Uncategorized".</CardDescription>
+                <CardDescription>Search for projects by name or number.</CardDescription>
+                <div className="relative pt-4">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search for projects..."
+                        className="pl-10 text-lg h-12"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
+                            onClick={() => setSearchQuery('')}
+                        >
+                            <X className="h-5 w-5 text-muted-foreground" />
+                        </Button>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
-                {projectNames.length === 0 ? (
+                {!debouncedSearchQuery ? (
                     <div className="text-center py-10">
-                        <p className="text-muted-foreground">No projects found.</p>
-                        <p className="text-sm text-muted-foreground">Create a new form or report to get started.</p>
+                        <p className="text-muted-foreground">Enter a search term to find projects.</p>
+                    </div>
+                ) : filteredProjectNames.length === 0 ? (
+                    <div className="text-center py-10">
+                        <p className="text-muted-foreground">No projects found matching your search.</p>
+                        <p className="text-sm text-muted-foreground">Try a different keyword or project number.</p>
                     </div>
                 ) : (
-                    <Accordion type="single" collapsible className="w-full">
-                        {projectNames.map(projectName => (
+                    <Accordion type="single" collapsible className="w-full" defaultValue={filteredProjectNames.length === 1 ? filteredProjectNames[0] : undefined}>
+                        {filteredProjectNames.map(projectName => (
                             <AccordionItem value={projectName} key={projectName}>
                                 <AccordionTrigger className="text-xl font-medium hover:no-underline">
                                     {projectName}
