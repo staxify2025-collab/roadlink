@@ -11,7 +11,8 @@ import type { Timestamp } from 'firebase/firestore';
 const formatDateSafe = (date: string | Timestamp | undefined): string => {
     if (!date) return 'N/A';
     try {
-        const d = (date instanceof Timestamp) ? date.toDate() : new Date(date);
+        // Handle ISO string with "Z" or local timezone offset
+        const d = (date instanceof Timestamp) ? date.toDate() : new Date(date.includes('T') ? date : date + 'T00:00:00');
         return format(d, 'PPP'); // e.g., Jun 21, 2024
     } catch (e) {
         return 'Invalid Date';
@@ -188,6 +189,5 @@ export default function PrintAldotFormPage() {
       </footer>
     </div>
   );
-}
 
     
