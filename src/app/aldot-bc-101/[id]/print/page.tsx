@@ -189,5 +189,5 @@ export default function PrintAldotFormPage() {
       </footer>
     </div>
   );
-
+}
     
