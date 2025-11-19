@@ -93,7 +93,8 @@ export default function PrintAldotFormPage() {
       `}</style>
 
       <header className="mb-8 border-b-2 border-gray-300 pb-4">
-        <h1 className="text-3xl font-bold text-gray-800">ALDOT Daily Report of Construction - BC-101</h1>
+        <h1 className="text-3xl font-bold text-gray-800">Inspector Daily Report</h1>
+        <p className="text-sm text-gray-600">(ALDOT BC-101)</p>
         <div className="flex justify-between mt-2 text-sm text-gray-600">
           <span>Project: {form.projectName}</span>
           <span>Report ID: {form.id}</span>
@@ -177,3 +178,5 @@ export default function PrintAldotFormPage() {
     </div>
   );
 }
+
+    

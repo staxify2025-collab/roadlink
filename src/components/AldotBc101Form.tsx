@@ -140,16 +140,20 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     }
   };
   
-  const cardTitle = isEditMode ? "Edit ALDOT Construction Form BC-101" : "ALDOT Construction Form BC-101";
+  const cardTitle = isEditMode ? "Edit Inspector Daily Report" : "Inspector Daily Report";
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-semibold flex items-center gap-2">
-          <ClipboardEdit className="h-7 w-7 text-primary" />
-          {cardTitle}
-        </CardTitle>
-        <CardDescription>{isEditMode ? `Editing form ID: ${formId}.` : "Fill all applicable fields and click save."}</CardDescription>
+        <div className="flex items-center gap-3">
+          <ClipboardEdit className="h-8 w-8 text-primary" />
+          <div>
+            <CardTitle className="text-2xl font-semibold">
+              {cardTitle}
+            </CardTitle>
+            <CardDescription className="text-sm text-muted-foreground">(ALDOT BC-101)</CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
         <CardContent className="space-y-8">
@@ -340,3 +344,5 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
+
+    
