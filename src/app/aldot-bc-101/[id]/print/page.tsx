@@ -5,21 +5,6 @@ import { useParams } from 'next/navigation';
 import { getAldotFormById } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
 import { Loader2, AlertTriangle, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle as AlertIcon } from 'lucide-react';
-import { format } from 'date-fns';
-import type { Timestamp } from 'firebase/firestore';
-
-const formatDateSafe = (date: string | Timestamp | undefined): string => {
-    if (!date) return 'N/A';
-    try {
-        // new Date() can reliably parse full ISO 8601 strings (like 2024-07-28T00:00:00.000Z)
-        // and also Firestore Timestamps.
-        const d = (date instanceof Timestamp) ? date.toDate() : new Date(date);
-        return format(d, 'PPP'); // e.g., Jun 21, 2024
-    } catch (e) {
-        console.error("Date formatting error:", e);
-        return 'Invalid Date';
-    }
-};
 
 export default function PrintAldotFormPage() {
   const params = useParams();
@@ -119,7 +104,7 @@ export default function PrintAldotFormPage() {
       <section className="mb-6">
         <h2 className="section-title"><CalendarDays className="h-5 w-5" /> Project & Date Information</h2>
         <div className="grid grid-cols-3 gap-x-8 gap-y-2">
-            <div className="field-group"><div className="field-label">Date</div><div className="field-value">{formatDateSafe(form.fullDate || form.date)}</div></div>
+            <div className="field-group"><div className="field-label">Date</div><div className="field-value">{form.date || 'N/A'}</div></div>
             <div className="field-group"><div className="field-label">Day of Week</div><div className="field-value">{form.dayOfWeek}</div></div>
             <div className="field-group"><div className="field-label">Work Day No.</div><div className="field-value">{form.workDayNumber}</div></div>
         </div>
@@ -192,5 +177,3 @@ export default function PrintAldotFormPage() {
     </div>
   );
 }
-
-    

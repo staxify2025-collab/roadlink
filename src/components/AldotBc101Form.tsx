@@ -20,7 +20,7 @@ interface AldotBc101FormProps {
 
 const defaultFormData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'> = {
   projectName: '',
-  date: new Date().toISOString().split('T')[0],
+  date: '',
   dayOfWeek: '',
   weather: '',
   tempHigh: '',
@@ -108,16 +108,6 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     }
   };
 
-  useEffect(() => {
-    if (formData.date) {
-      const dateObj = new Date(formData.date + 'T00:00:00Z'); 
-      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-      setFormData(prev => ({ ...prev, dayOfWeek: dayName }));
-    } else {
-      setFormData(prev => ({...prev, dayOfWeek: ''}));
-    }
-  }, [formData.date]);
-
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -130,7 +120,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const dateForFile = formData.date ? new Date(formData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+    const dateForFile = formData.date ? formData.date.replace(/[^a-z0-9]/gi, '-') : new Date().toISOString().split('T')[0];
     const projectForFile = formData.projectName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || "form_bc101";
     link.download = `aldot_bc101_${projectForFile}_${dateForFile}${formId ? `_id-${formId}` : ''}.json`;
     document.body.appendChild(link);
@@ -172,11 +162,11 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
               </div>
               <div className="space-y-1">
                 <Label htmlFor="date">Date</Label>
-                <Input id="date" name="date" type="date" value={typeof formData.date === 'string' ? formData.date : ''} onChange={handleInputChange} required />
+                <Input id="date" name="date" type="text" value={formData.date} onChange={handleInputChange} placeholder="e.g. July 28, 2024" required />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="dayOfWeek">Day of Week</Label>
-                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} readOnly className="bg-muted/50" />
+                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} onChange={handleInputChange} placeholder="e.g. Sunday" />
               </div>
             </div>
           </div>
@@ -350,5 +340,3 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
-
-    

@@ -10,7 +10,6 @@ export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'create
   try {
     const dataToSave = {
       ...formData,
-      date: formData.date ? Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z')) : serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -28,9 +27,6 @@ export async function updateAldotForm(id: string, formData: Partial<Omit<AldotFo
     const formDocRef = doc(db, "aldotForms", id);
     const dataToUpdate: Record<string, any> = { ...formData };
     
-    if (formData.date && typeof formData.date === 'string') {
-        dataToUpdate.date = Timestamp.fromDate(new Date(formData.date + 'T00:00:00Z'));
-    }
     dataToUpdate.updatedAt = serverTimestamp();
 
     await updateDoc(formDocRef, dataToUpdate);
@@ -46,16 +42,10 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const data = docSnap.data();
-            // Return full ISO string for robust parsing on client, especially for print page.
-            const formDate = data.date instanceof Timestamp ? data.date.toDate().toISOString() : data.date;
 
             return { 
                 id: docSnap.id, 
                 ...data,
-                // For form inputs, we still only want the YYYY-MM-DD part.
-                date: formDate.split('T')[0],
-                // Add full date for other uses like printing
-                fullDate: formDate,
             } as AldotFormData;
         } else {
             return null;
@@ -327,5 +317,3 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
 
     return grouped;
 }
-
-    

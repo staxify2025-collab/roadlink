@@ -36,8 +36,7 @@ export interface FieldBookEntryDocument extends FieldBookEntryData {
 export interface AldotFormData {
   id: string; // Firestore document ID, added when fetching
   projectName: string;
-  date: string; // YYYY-MM-DD string for input
-  fullDate?: string; // Full ISO string for reliable parsing
+  date: string; // Stored and retrieved as a string
   dayOfWeek: string;
   weather: string;
   tempHigh: string;
