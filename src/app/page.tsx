@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image, Ruler } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image, Ruler, Car } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -9,6 +9,12 @@ const features = [
     description: 'View all forms and photos, organized by project name.',
     href: '/dashboard',
     icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Patrol Mode',
+    description: 'Quickly capture defects with location while driving.',
+    href: '/patrol-mode',
+    icon: <Car className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Defect Reports (Photo & Notes)',
