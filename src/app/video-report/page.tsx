@@ -1,11 +1,11 @@
 import AppLayout from '@/components/layout/AppLayout';
-import ProjectPhotosForm from '@/components/ProjectPhotosForm';
+import VideoReportForm from '@/components/VideoReportForm';
 
-export default function ProjectPhotosPage() {
+export default function VideoReportPage() {
   return (
     <AppLayout>
       <div className="flex justify-center">
-        <ProjectPhotosForm />
+        <VideoReportForm />
       </div>
     </AppLayout>
   );

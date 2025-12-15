@@ -1,7 +1,7 @@
-
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 import type { AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
+import { AnalyzeVideoReportOutput } from '@/ai/flows/analyze-video-report-flow';
 
 // For FieldBookTable.tsx and FieldBookTableSummary.tsx
 export interface FieldBookRow {
@@ -100,17 +100,18 @@ export interface DefectReportDocument extends DefectReportData {
 }
 
 
-// For ProjectPhotos component
-export interface ProjectPhotoReportData {
+// For VideoReportForm component
+export interface VideoReportData {
   projectName: string;
   reportDate: string; // ISO String
   inspectorName: string;
-  attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
+  videoUrl: string;
+  analysis?: AnalyzeVideoReportOutput;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
 
-export interface ProjectPhotoReportDocument extends ProjectPhotoReportData {
+export interface VideoReportDocument extends VideoReportData {
   id: string; // Firestore document ID
 }
 
@@ -141,13 +142,13 @@ export interface StripeQuantitiesDocument extends StripeQuantitiesData {
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Project Photos' | 'Stripe Quantities';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Video Report' | 'Stripe Quantities';
     projectName: string;
     updatedAt: Timestamp;
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
     { type: 'Defect Report', title: string, attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[] } |
-    { type: 'Project Photos', attachmentCount: number } |
+    { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );

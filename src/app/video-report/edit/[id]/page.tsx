@@ -2,16 +2,16 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import AppLayout from '@/components/layout/AppLayout';
-import ProjectPhotosForm from '@/components/ProjectPhotosForm';
-import { getProjectPhotoReportById } from '@/services/firestoreService';
-import type { ProjectPhotoReportDocument } from '@/types/forms';
+import VideoReportForm from '@/components/VideoReportForm';
+import { getVideoReportById } from '@/services/firestoreService';
+import type { VideoReportDocument } from '@/types/forms';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-export default function EditProjectPhotosPage() {
+export default function EditVideoReportPage() {
   const params = useParams();
   const id = typeof params.id === 'string' ? params.id : undefined;
-  const [initialData, setInitialData] = useState<ProjectPhotoReportDocument | null>(null);
+  const [initialData, setInitialData] = useState<VideoReportDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -22,15 +22,15 @@ export default function EditProjectPhotosPage() {
         setLoading(true);
         setError(null);
         try {
-          const data = await getProjectPhotoReportById(id);
+          const data = await getVideoReportById(id);
           if (data) {
             setInitialData(data);
           } else {
-            setError('Project Photos report not found.');
+            setError('Video report not found.');
             toast({ variant: 'destructive', title: 'Error', description: 'Report not found.' });
           }
         } catch (err) {
-          console.error("Error fetching Project Photos report data:", err);
+          console.error("Error fetching Video report data:", err);
           setError('Failed to load report data.');
           toast({ variant: 'destructive', title: 'Error', description: 'Failed to load report data for editing.' });
         } finally {
@@ -70,7 +70,7 @@ export default function EditProjectPhotosPage() {
   return (
     <AppLayout>
       <div className="flex justify-center">
-        <ProjectPhotosForm initialData={initialData} formId={id} />
+        <VideoReportForm initialData={initialData} formId={id} />
       </div>
     </AppLayout>
   );

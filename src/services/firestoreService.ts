@@ -2,7 +2,7 @@
 "use client";
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, ProjectPhotoReportData, ProjectPhotoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -10,6 +10,7 @@ export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'create
   try {
     const dataToSave = {
       ...formData,
+      date: formData.date || '', // ensure it's a string
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -27,6 +28,10 @@ export async function updateAldotForm(id: string, formData: Partial<Omit<AldotFo
     const formDocRef = doc(db, "aldotForms", id);
     const dataToUpdate: Record<string, any> = { ...formData };
     
+    if (formData.date) {
+      dataToUpdate.date = formData.date;
+    }
+    
     dataToUpdate.updatedAt = serverTimestamp();
 
     await updateDoc(formDocRef, dataToUpdate);
@@ -42,10 +47,12 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const data = docSnap.data();
+            const date = data.date instanceof Timestamp ? data.date.toDate().toISOString() : data.date;
 
             return { 
                 id: docSnap.id, 
                 ...data,
+                date,
             } as AldotFormData;
         } else {
             return null;
@@ -161,7 +168,7 @@ export async function getStripeQuantitiesById(id: string): Promise<StripeQuantit
     }
 }
 
-// --- Defect Reports (Video/Photo) ---
+// --- Defect Reports (Photo) ---
 export async function saveDefectReport(reportData: Partial<DefectReportData>): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, "defectReports"), {
@@ -204,46 +211,46 @@ export async function getDefectReportById(id: string): Promise<DefectReportDocum
     }
 }
 
-// --- Project Photos ---
-export async function saveProjectPhotoReport(reportData: ProjectPhotoReportData): Promise<string> {
+// --- Video Reports ---
+export async function saveVideoReport(reportData: VideoReportData): Promise<string> {
     try {
-      const docRef = await addDoc(collection(db, "projectPhotoReports"), {
+      const docRef = await addDoc(collection(db, "videoReports"), {
         ...reportData,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
       return docRef.id;
     } catch (e) {
-      console.error("Error adding Project Photo Report document: ", e);
-      throw new Error("Failed to save Project Photo Report to Firestore.");
+      console.error("Error adding Video Report document: ", e);
+      throw new Error("Failed to save Video Report to Firestore.");
     }
 }
 
-export async function updateProjectPhotoReport(id: string, reportData: Partial<ProjectPhotoReportData>): Promise<void> {
+export async function updateVideoReport(id: string, reportData: Partial<VideoReportData>): Promise<void> {
     try {
-        const reportDocRef = doc(db, "projectPhotoReports", id);
+        const reportDocRef = doc(db, "videoReports", id);
         await updateDoc(reportDocRef, {
             ...reportData,
             updatedAt: serverTimestamp()
         });
     } catch (e) {
-        console.error("Error updating Project Photo Report document: ", e);
-        throw new Error("Failed to update Project Photo Report in Firestore.");
+        console.error("Error updating Video Report document: ", e);
+        throw new Error("Failed to update Video Report in Firestore.");
     }
 }
 
-export async function getProjectPhotoReportById(id: string): Promise<ProjectPhotoReportDocument | null> {
+export async function getVideoReportById(id: string): Promise<VideoReportDocument | null> {
     try {
-        const docRef = doc(db, "projectPhotoReports", id);
+        const docRef = doc(db, "videoReports", id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as ProjectPhotoReportDocument;
+            return { id: docSnap.id, ...docSnap.data() } as VideoReportDocument;
         } else {
             return null;
         }
     } catch (e) {
-        console.error("Error fetching Project Photo Report by ID: ", e);
-        throw new Error("Failed to fetch Project Photo Report from Firestore.");
+        console.error("Error fetching Video Report by ID: ", e);
+        throw new Error("Failed to fetch Video Report from Firestore.");
     }
 }
 
@@ -255,7 +262,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "fieldBookEntries", type: "Field Book" as const },
         { name: "fieldBookSummaryEntries", type: "Field Book" as const },
         { name: "defectReports", type: "Defect Report" as const },
-        { name: "projectPhotoReports", type: "Project Photos" as const },
+        { name: "videoReports", type: "Video Report" as const },
         { name: "stripeQuantities", type: "Stripe Quantities" as const },
     ];
 
@@ -276,8 +283,8 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rows: data.rows || [], entryType: data.entryType };
                  } else if (type === 'Defect Report') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, title: data.title, attachments: data.attachments || [] };
-                 } else if (type === 'Project Photos') {
-                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, attachmentCount: data.attachments?.length || 0 };
+                 } else if (type === 'Video Report') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, videoUrl: data.videoUrl };
                  } else if (type === 'Stripe Quantities') {
                     const rows = (data.rows || []) as StripeQuantitiesRow[];
                     const totalMileage = rows.reduce((sum, row) => sum + parseFloat(row.mileage || '0'), 0);

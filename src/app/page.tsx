@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Image, Ruler, Car } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Ruler, Car, Video } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -23,10 +23,10 @@ const features = [
     icon: <Camera className="h-8 w-8 text-primary" />,
   },
     {
-    title: 'Project Photos',
-    description: 'Capture and save multiple photos associated with a specific project.',
-    href: '/project-photos',
-    icon: <Image className="h-8 w-8 text-primary" />,
+    title: 'Video Project Report',
+    description: 'Record video with audio narration for AI-powered report generation.',
+    href: '/video-report',
+    icon: <Video className="h-8 w-8 text-primary" />,
   },
   {
     title: 'Field Book',
