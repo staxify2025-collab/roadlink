@@ -21,9 +21,11 @@ const AnalyzeDefectInputSchema = z.object({
 export type AnalyzeDefectInput = z.infer<typeof AnalyzeDefectInputSchema>;
 
 const AnalyzeDefectOutputSchema = z.object({
+  isRoadSurface: z.boolean().describe("True if the image appears to be primarily of a road pavement surface, false otherwise."),
+  defect_type: z.enum(["Alligator Cracking", "Pothole", "Rutting", "Bleeding", "Raveling", "Longitudinal Cracking", "Transverse Cracking", "No Defect"]).describe("The single most prominent pavement defect type observed. If no defect, classify as 'No Defect'."),
+  severity: z.enum(["Low", "Medium", "High", "None"]).describe("The severity level of the identified defect. 'None' if no defect is present."),
+  overall_score: z.number().int().min(0).max(100).describe("An overall condition score from 0 (very poor) to 100 (excellent), based on the presence and severity of defects. A pristine road is 100."),
   description: z.string().describe("A detailed description of the image content, focusing on road surface conditions and potential defects."),
-  potentialDefects: z.array(z.string()).describe("A list of up to three suggested common pavement defect types observed in the image (e.g., 'Alligator Cracking', 'Pothole', 'Rutting', 'Bleeding', 'Raveling'). Empty if no clear defects or if not a road surface."),
-  isRoadSurface: z.boolean().describe("True if the image appears to be primarily of a road pavement surface, false otherwise.")
 });
 export type AnalyzeDefectOutput = z.infer<typeof AnalyzeDefectOutputSchema>;
 
@@ -40,9 +42,10 @@ Analyze the provided image.
 
 Your tasks are:
 1. Determine if the image primarily shows a road pavement surface. Set 'isRoadSurface' accordingly.
-2. If it is a road surface, describe what you see in detail, focusing on any visible anomalies, potential defects, or areas of concern.
-3. Based on your visual analysis, list up to three common pavement defect types you observe. Examples: "Alligator Cracking", "Pothole", "Rutting", "Bleeding", "Raveling", "Longitudinal Cracking", "Transverse Cracking".
-4. If the image is not clear, does not appear to be a road surface, or shows no defects, reflect this in your description and leave 'potentialDefects' empty or state "No specific defects identified".
+2. Identify the single most prominent pavement defect. Choose from: "Alligator Cracking", "Pothole", "Rutting", "Bleeding", "Raveling", "Longitudinal Cracking", "Transverse Cracking". If no clear defect is visible, use "No Defect".
+3. Assess the severity of the identified defect as "Low", "Medium", or "High". If no defect, use "None".
+4. Provide an overall condition score from 0 (very poor) to 100 (excellent). A brand new, flawless road is 100. A road with a severe pothole might be 20. A road with minor cracking might be 85.
+5. Write a concise description of what you see, justifying your analysis.
 
 Image: {{media url=photoDataUri}}
 

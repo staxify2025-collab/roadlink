@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Camera, Trash2, Loader2, Save, Edit, AlertTriangle, UploadCloud, Smartphone, Wand2, Sparkles } from 'lucide-react';
+import { Camera, Trash2, Loader2, Save, Edit, AlertTriangle, UploadCloud, Smartphone, Wand2, Sparkles, Star } from 'lucide-react';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -16,23 +16,33 @@ import { useRouter } from 'next/navigation';
 import { uploadPhoto } from '@/lib/upload';
 import { deleteObject, ref as storageRef } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
-import { analyzeDefect } from '@/ai/flows/analyze-defect-flow';
+import { analyzeDefect, type AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 
+interface DefectReportSectionProps {
+  initialData?: DefectReportDocument | null;
+  formId?: string | null;
+}
 
 interface AiAnalysisState {
     isAnalyzing: boolean;
-    analysis?: {
-        description: string;
-        potentialDefects: string[];
-    };
+    analysis?: AnalyzeDefectOutput;
     error?: string;
 }
 
-// Update MediaAttachment to include AI analysis
 interface MediaAttachmentWithAi extends MediaAttachment {
     aiState: AiAnalysisState;
 }
+
+const getSeverityColor = (severity?: 'Low' | 'Medium' | 'High' | 'None') => {
+  switch (severity) {
+    case 'High': return 'bg-red-500';
+    case 'Medium': return 'bg-yellow-500';
+    case 'Low': return 'bg-green-500';
+    default: return 'bg-gray-400';
+  }
+};
 
 export default function DefectReportSection({ initialData = null, formId: propFormId = null }: DefectReportSectionProps) {
   const [title, setTitle] = useState('');
@@ -62,7 +72,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         ...att,
         id: crypto.randomUUID(),
         fileUrl: att.storagePath,
-        aiState: { isAnalyzing: false }, // Initialize AI state
+        aiState: { isAnalyzing: false, analysis: att.analysis },
       }));
       setAttachments(mappedAttachments);
       setFormId(propFormId);
@@ -80,14 +90,13 @@ export default function DefectReportSection({ initialData = null, formId: propFo
               id: crypto.randomUUID(),
               type: 'image',
               fileName: file.name,
-              fileUrl: fileUrl, // For local preview
+              fileUrl: fileUrl,
               notes: '',
               storagePath: '',
               aiState: { isAnalyzing: true }
             };
             setAttachments(prev => [...prev, newAttachment]);
             
-            // Upload and then analyze
             try {
                 const { url, path } = await uploadPhoto(file, 'inspections');
                  setAttachments(prev => prev.map(att => att.id === newAttachment.id ? {...att, storagePath: url} : att));
@@ -118,7 +127,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         }
     }
     if (fileInputRef.current) {
-        fileInputRef.current.value = ''; // Reset file input
+        fileInputRef.current.value = '';
     }
   };
   
@@ -168,8 +177,11 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     setError(null);
     
     const attachmentsForFirestore = attachments
-        .filter(a => a.storagePath) // Only include successfully uploaded photos
-        .map(({ id, fileUrl, aiState, ...rest }) => rest);
+        .filter(a => a.storagePath)
+        .map(({ id, fileUrl, ...rest }) => ({
+            ...rest,
+            analysis: rest.aiState.analysis || null
+        }));
 
     try {
       const reportData: DefectReportData = {
@@ -257,7 +269,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                 
                 <div className="space-y-4">
                     {attachments.map(att => (
-                        <div key={att.id} className="border p-4 rounded-lg space-y-3 relative">
+                        <div key={att.id} className="border p-4 rounded-lg space-y-3 relative overflow-hidden">
                            {att.aiState.isAnalyzing && (
                              <div className="absolute inset-0 bg-background/80 flex flex-col items-center justify-center rounded-lg z-10">
                                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
@@ -273,23 +285,35 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                                     <Trash2 className="h-4 w-4 text-destructive"/>
                                 </Button>
                             </div>
-                             <div className="space-y-1">
-                                <Label htmlFor={`notes-${att.id}`} className="flex items-center gap-2">
-                                  <Sparkles className="h-4 w-4 text-primary" />
-                                  AI Generated Notes
-                                </Label>
-                                <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="AI analysis will appear here."/>
-                             </div>
-                             {att.aiState.analysis && att.aiState.analysis.potentialDefects.length > 0 && (
-                                 <div className="space-y-2">
-                                    <Label className="text-sm">AI Suggested Defects:</Label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {att.aiState.analysis.potentialDefects.map(defect => (
-                                            <Badge key={defect} variant="secondary">{defect}</Badge>
-                                        ))}
+
+                            {att.aiState.analysis && (
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-3 gap-x-4 gap-y-2">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-muted-foreground">Defect Type</Label>
+                                            <Badge variant="secondary" className="text-sm">{att.aiState.analysis.defect_type}</Badge>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-muted-foreground">Severity</Label>
+                                            <Badge className={`text-sm text-white ${getSeverityColor(att.aiState.analysis.severity)}`}>{att.aiState.analysis.severity}</Badge>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-muted-foreground">Condition Score</Label>
+                                            <div className="flex items-center gap-2">
+                                                <Progress value={att.aiState.analysis.overall_score} className="w-full h-3" />
+                                                <span className="font-bold text-sm">{att.aiState.analysis.overall_score}</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                 </div>
-                             )}
+                                    <div className="space-y-1">
+                                        <Label htmlFor={`notes-${att.id}`} className="flex items-center gap-2">
+                                          <Sparkles className="h-4 w-4 text-primary" />
+                                          AI Generated Notes
+                                        </Label>
+                                        <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="AI analysis will appear here."/>
+                                    </div>
+                                </div>
+                            )}
                               {att.aiState.error && (
                                 <Alert variant="destructive" className="text-xs">
                                     <AlertTriangle className="h-3 w-3" />

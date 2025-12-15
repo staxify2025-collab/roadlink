@@ -1,6 +1,7 @@
 
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
+import type { AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
 
 // For FieldBookTable.tsx and FieldBookTableSummary.tsx
 export interface FieldBookRow {
@@ -77,6 +78,11 @@ export interface MediaAttachment {
   fileUrl: string; // a local blob or data URI for previews
   storagePath: string; // path in Firebase Storage after upload
   notes: string;
+  analysis?: AnalyzeDefectOutput;
+  location?: {
+    latitude: number;
+    longitude: number;
+  };
 }
 
 export interface DefectReportData {
@@ -85,8 +91,8 @@ export interface DefectReportData {
   reportDate: string; // ISO String
   inspectorName: string;
   attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
-  createdAt: any;
-  updatedAt: any;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface DefectReportDocument extends DefectReportData {
@@ -100,8 +106,8 @@ export interface ProjectPhotoReportData {
   reportDate: string; // ISO String
   inspectorName: string;
   attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }
 
 export interface ProjectPhotoReportDocument extends ProjectPhotoReportData {
