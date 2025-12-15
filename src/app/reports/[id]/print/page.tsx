@@ -1,15 +1,17 @@
 
 "use client";
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getDefectReportById } from '@/services/firestoreService';
 import type { DefectReportDocument, MediaAttachment } from '@/types/forms';
-import { Loader2, AlertTriangle, FileVideo, Camera } from 'lucide-react';
+import { Loader2, AlertTriangle, FileVideo, Camera, ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
+import { Button } from '@/components/ui/button';
 
 // This is a simplified print-only layout.
 export default function PrintReportPage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : undefined;
   const [report, setReport] = useState<DefectReportDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,6 +61,10 @@ export default function PrintReportPage() {
         <AlertTriangle className="h-12 w-12 mb-4" />
         <p className="text-xl font-semibold">Error</p>
         <p>{error || "Could not load the report."}</p>
+        <Button onClick={() => router.push('/dashboard')} className="mt-4 no-print">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
       </div>
     );
   }
@@ -127,11 +133,13 @@ export default function PrintReportPage() {
       </section>
 
       <footer className="mt-12 pt-4 text-center text-xs text-gray-500 border-t border-gray-300 no-print">
+        <Button onClick={() => router.push('/dashboard')} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
         <p>This report was generated using RoadLink 2400.</p>
         <p>To print, use your browser's print function (Ctrl/Cmd + P). To save as PDF, select "Save as PDF" as the printer destination.</p>
       </footer>
     </div>
   );
 }
-
-    

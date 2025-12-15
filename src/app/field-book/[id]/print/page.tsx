@@ -1,12 +1,13 @@
 
 "use client";
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getFieldBookEntryById } from '@/services/firestoreService';
 import type { FieldBookEntryDocument, FieldBookRow } from '@/types/forms';
-import { Loader2, AlertTriangle, BookOpen } from 'lucide-react';
+import { Loader2, AlertTriangle, BookOpen, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Timestamp } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
 
 const formatDateSafe = (dateValue: Timestamp | undefined): string => {
   if (!dateValue) return 'N/A';
@@ -34,6 +35,7 @@ const columns = [
 
 export default function PrintFieldBookPage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : undefined;
   const [entry, setEntry] = useState<FieldBookEntryDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,10 @@ export default function PrintFieldBookPage() {
         <AlertTriangle className="h-12 w-12 mb-4" />
         <p className="text-xl font-semibold">Error</p>
         <p>{error || "Could not load the entry."}</p>
+        <Button onClick={() => router.push('/dashboard')} className="mt-4 no-print">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
       </div>
     );
   }
@@ -134,6 +140,10 @@ export default function PrintFieldBookPage() {
       </section>
 
       <footer className="mt-8 pt-4 text-center text-xs text-gray-500 border-t border-gray-300 no-print">
+        <Button onClick={() => router.push('/dashboard')} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
         <p>This report was generated using RoadLink 2400.</p>
       </footer>
     </div>

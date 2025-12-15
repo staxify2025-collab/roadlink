@@ -1,14 +1,16 @@
 
 "use client";
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getAldotFormById } from '@/services/firestoreService';
 import type { AldotFormData } from '@/types/forms';
-import { Loader2, AlertTriangle, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle as AlertIcon } from 'lucide-react';
+import { Loader2, AlertTriangle, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle as AlertIcon, ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function PrintAldotFormPage() {
   const params = useParams();
   const id = typeof params.id === 'string' ? params.id : undefined;
+  const router = useRouter();
   const [form, setForm] = useState<AldotFormData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,10 @@ export default function PrintAldotFormPage() {
         <AlertTriangle className="h-12 w-12 mb-4" />
         <p className="text-xl font-semibold">Error</p>
         <p>{error || "Could not load the form."}</p>
+        <Button onClick={() => router.push('/dashboard')} className="mt-4 no-print">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
       </div>
     );
   }
@@ -173,10 +179,12 @@ export default function PrintAldotFormPage() {
       </section>
 
       <footer className="mt-12 pt-4 text-center text-xs text-gray-500 border-t border-gray-300 no-print">
+        <Button onClick={() => router.push('/dashboard')} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
         <p>This report was generated using RoadLink 2400.</p>
       </footer>
     </div>
   );
 }
-
-    

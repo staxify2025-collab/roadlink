@@ -1,12 +1,13 @@
 
 "use client";
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { getStripeQuantitiesById } from '@/services/firestoreService';
 import type { StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
-import { Loader2, AlertTriangle, Ruler } from 'lucide-react';
+import { Loader2, AlertTriangle, Ruler, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import type { Timestamp } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
 
 const formatDateSafe = (dateValue: string | Timestamp | undefined): string => {
     if (!dateValue) return 'N/A';
@@ -33,6 +34,7 @@ const columns = [
 
 export default function PrintStripeQuantitiesPage() {
   const params = useParams();
+  const router = useRouter();
   const id = typeof params.id === 'string' ? params.id : undefined;
   const [entry, setEntry] = useState<StripeQuantitiesDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +83,10 @@ export default function PrintStripeQuantitiesPage() {
         <AlertTriangle className="h-12 w-12 mb-4" />
         <p className="text-xl font-semibold">Error</p>
         <p>{error || "Could not load the entry."}</p>
+        <Button onClick={() => router.push('/dashboard')} className="mt-4 no-print">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
       </div>
     );
   }
@@ -137,6 +143,10 @@ export default function PrintStripeQuantitiesPage() {
       </section>
 
       <footer className="mt-10 pt-4 text-center text-xs text-gray-500 border-t border-gray-300 no-print">
+        <Button onClick={() => router.push('/dashboard')} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Dashboard
+        </Button>
         <p>This report was generated using RoadLink 2400.</p>
       </footer>
     </div>
