@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Ruler, Car, Video } from 'lucide-react';
@@ -59,7 +60,7 @@ const features = [
     icon: <FlaskConical className="h-8 w-8 text-primary" />,
   },
   {
-    title: 'ALDOT BC-101 Form',
+    title: 'Inspector Daily Report',
     description: 'Fillable ALDOT Construction Form BC-101. Save to cloud & download JSON.',
     href: '/aldot-bc-101',
     icon: <ClipboardEdit className="h-8 w-8 text-primary" />,
