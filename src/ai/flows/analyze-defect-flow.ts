@@ -70,5 +70,3 @@ const analyzeDefectFlow = ai.defineFlow(
     return output;
   }
 );
-
-    

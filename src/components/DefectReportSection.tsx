@@ -1,3 +1,4 @@
+
 "use client";
 import { useState, type ChangeEvent, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
@@ -5,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Camera, Trash2, Loader2, Save, Edit, AlertTriangle, UploadCloud, Smartphone } from 'lucide-react';
+import { Camera, Trash2, Loader2, Save, Edit, AlertTriangle, UploadCloud, Smartphone, Wand2, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -15,10 +16,22 @@ import { useRouter } from 'next/navigation';
 import { uploadPhoto } from '@/lib/upload';
 import { deleteObject, ref as storageRef } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
+import { analyzeDefect } from '@/ai/flows/analyze-defect-flow';
+import { Badge } from '@/components/ui/badge';
 
-interface DefectReportSectionProps {
-  initialData?: DefectReportDocument | null;
-  formId?: string | null;
+
+interface AiAnalysisState {
+    isAnalyzing: boolean;
+    analysis?: {
+        description: string;
+        potentialDefects: string[];
+    };
+    error?: string;
+}
+
+// Update MediaAttachment to include AI analysis
+interface MediaAttachmentWithAi extends MediaAttachment {
+    aiState: AiAnalysisState;
 }
 
 export default function DefectReportSection({ initialData = null, formId: propFormId = null }: DefectReportSectionProps) {
@@ -26,15 +39,13 @@ export default function DefectReportSection({ initialData = null, formId: propFo
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [inspectorName, setInspectorName] = useState('');
   const [projectName, setProjectName] = useState('');
-  const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
-  const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
+  const [attachments, setAttachments] = useState<MediaAttachmentWithAi[]>([]);
   
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -47,10 +58,11 @@ export default function DefectReportSection({ initialData = null, formId: propFo
       setReportDate(initialData.reportDate.split('T')[0]);
       setInspectorName(initialData.inspectorName);
       setProjectName(initialData.projectName || '');
-      const mappedAttachments: MediaAttachment[] = initialData.attachments.map(att => ({
+      const mappedAttachments: MediaAttachmentWithAi[] = initialData.attachments.map(att => ({
         ...att,
         id: crypto.randomUUID(),
         fileUrl: att.storagePath,
+        aiState: { isAnalyzing: false }, // Initialize AI state
       }));
       setAttachments(mappedAttachments);
       setFormId(propFormId);
@@ -61,18 +73,48 @@ export default function DefectReportSection({ initialData = null, formId: propFo
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
         const selectedFiles = Array.from(e.target.files);
-        setFilesToUpload(prev => [...prev, ...selectedFiles]);
-
+        
         for (const file of selectedFiles) {
-            const newAttachment: MediaAttachment = {
+            const fileUrl = URL.createObjectURL(file);
+            const newAttachment: MediaAttachmentWithAi = {
               id: crypto.randomUUID(),
               type: 'image',
               fileName: file.name,
-              fileUrl: URL.createObjectURL(file), // For local preview
+              fileUrl: fileUrl, // For local preview
               notes: '',
               storagePath: '',
+              aiState: { isAnalyzing: true }
             };
             setAttachments(prev => [...prev, newAttachment]);
+            
+            // Upload and then analyze
+            try {
+                const { url, path } = await uploadPhoto(file, 'inspections');
+                 setAttachments(prev => prev.map(att => att.id === newAttachment.id ? {...att, storagePath: url} : att));
+                
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onloadend = async () => {
+                    const base64data = reader.result as string;
+                    try {
+                        const analysisResult = await analyzeDefect({ photoDataUri: base64data });
+                        setAttachments(prev => prev.map(att => att.id === newAttachment.id 
+                            ? { ...att, notes: analysisResult.description, aiState: { isAnalyzing: false, analysis: analysisResult } } 
+                            : att
+                        ));
+                    } catch (aiError) {
+                        console.error("AI Analysis failed:", aiError);
+                        setAttachments(prev => prev.map(att => att.id === newAttachment.id 
+                            ? { ...att, aiState: { isAnalyzing: false, error: "AI analysis failed." } }
+                            : att
+                        ));
+                    }
+                }
+            } catch (uploadError) {
+                console.error("Upload failed:", uploadError);
+                toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not upload ${file.name}.` });
+                setAttachments(prev => prev.filter(att => att.id !== newAttachment.id));
+            }
         }
     }
     if (fileInputRef.current) {
@@ -95,7 +137,6 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     const attachmentToRemove = attachments.find(att => att.id === id);
     if (!attachmentToRemove) return;
 
-    // If it's an already uploaded file, delete from storage
     if (attachmentToRemove.storagePath) {
         try {
             const fileRef = storageRef(storage, attachmentToRemove.storagePath);
@@ -110,25 +151,14 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     }
     
     setAttachments(prev => prev.filter(att => att.id !== id));
-    // Also remove from files to be uploaded if it hasn't been uploaded yet
-    setFilesToUpload(prev => prev.filter(file => file.name !== attachmentToRemove.fileName));
-
-    // If it was already on the server, we need to save the report to update the attachments list
-    if (attachmentToRemove.storagePath) {
-        const updatedAttachments = attachments
-            .filter(att => att.id !== id)
-            .map(({ id, fileUrl, ...rest }) => rest)
-            .filter(att => att.storagePath);
-            
-        await handleSaveReport(updatedAttachments);
-    }
+    await handleSaveReport();
   };
 
   const handleNoteChange = (id: string, value: string) => {
     setAttachments(prev => prev.map(att => att.id === id ? { ...att, notes: value } : att));
   };
   
-  const handleSaveReport = async (existingAttachments?: Omit<MediaAttachment, 'id' | 'fileUrl'>[]) => {
+  const handleSaveReport = async () => {
     if (!title || !reportDate || !inspectorName || !projectName) {
       setError("Please fill in all required report details (Project Name, Title, Date, Inspector Name).");
       return;
@@ -137,30 +167,17 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     setIsSaving(true);
     setError(null);
     
-    let uploadedPhotos: Omit<MediaAttachment, 'id' | 'fileUrl'>[] = existingAttachments || attachments
-        .filter(a => a.storagePath) // Keep already uploaded photos
-        .map(({ id, fileUrl, ...rest }) => rest);
+    const attachmentsForFirestore = attachments
+        .filter(a => a.storagePath) // Only include successfully uploaded photos
+        .map(({ id, fileUrl, aiState, ...rest }) => rest);
 
     try {
-      // Upload new files
-      for (const file of filesToUpload) {
-          const { url, path } = await uploadPhoto(file, 'inspections');
-          // Find the corresponding local attachment to get the notes
-          const localAttachment = attachments.find(a => a.fileName === file.name && !a.storagePath);
-          uploadedPhotos.push({ 
-              type: 'image',
-              fileName: file.name,
-              storagePath: url, // Use the public URL as the storagePath to simplify display
-              notes: localAttachment?.notes || '',
-          });
-      }
-      
       const reportData: DefectReportData = {
         title,
         reportDate,
         inspectorName,
         projectName,
-        attachments: uploadedPhotos,
+        attachments: attachmentsForFirestore,
         createdAt: initialData?.createdAt || new Date(),
         updatedAt: new Date()
       };
@@ -173,7 +190,6 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         toast({ title: "Report Saved", description: "Your new defect report has been created." });
         router.push(`/reports/edit/${newId}`);
       }
-      setFilesToUpload([]); // Clear the upload queue
     } catch (err) {
       console.error("Failed to save report:", err);
       toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save the report.' });
@@ -182,7 +198,6 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     }
   };
 
-  const isUploading = Object.values(uploadProgress).some(p => p > 0 && p < 100);
 
   return (
     <Card className="w-full max-w-4xl mx-auto shadow-lg">
@@ -192,7 +207,7 @@ export default function DefectReportSection({ initialData = null, formId: propFo
           {isEditMode ? "Edit Defect Report" : "Create Defect Report"}
         </CardTitle>
         <CardDescription>
-          {isEditMode ? `Editing report ID: ${formId}` : "Fill out details, attach photos, and save the report."}
+          {isEditMode ? `Editing report ID: ${formId}` : "Fill out details, attach photos with AI analysis, and save the report."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -226,15 +241,15 @@ export default function DefectReportSection({ initialData = null, formId: propFo
             <CardHeader>
                 <CardTitle className="text-lg">Photo Attachments</CardTitle>
                  <CardDescription>
-                    Capture photos with your device camera or upload from your library. Notes can be added for each photo.
+                    Photos are automatically analyzed by AI to generate notes and suggest defect types.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1" disabled={isSaving || isUploading}>
+                    <Button onClick={() => triggerFileInput(true)} variant="outline" className="flex-1" disabled={isSaving}>
                         <Smartphone className="mr-2 h-4 w-4" /> Capture Photo
                     </Button>
-                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1" disabled={isSaving || isUploading}>
+                    <Button onClick={() => triggerFileInput(false)} variant="outline" className="flex-1" disabled={isSaving}>
                         <UploadCloud className="mr-2 h-4 w-4" /> Upload Photo(s)
                     </Button>
                     <Input ref={fileInputRef} id="file-upload" type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
@@ -242,7 +257,13 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                 
                 <div className="space-y-4">
                     {attachments.map(att => (
-                        <div key={att.id} className="border p-4 rounded-lg space-y-3">
+                        <div key={att.id} className="border p-4 rounded-lg space-y-3 relative">
+                           {att.aiState.isAnalyzing && (
+                             <div className="absolute inset-0 bg-background/80 flex flex-col items-center justify-center rounded-lg z-10">
+                                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                <p className="text-sm mt-2 text-muted-foreground">Analyzing image...</p>
+                            </div>
+                           )}
                             <div className="flex justify-between items-start">
                                 <div className="flex items-center gap-3">
                                     <Image src={att.fileUrl} alt={att.fileName} width={96} height={96} className="w-24 h-24 object-cover rounded-md" />
@@ -252,16 +273,31 @@ export default function DefectReportSection({ initialData = null, formId: propFo
                                     <Trash2 className="h-4 w-4 text-destructive"/>
                                 </Button>
                             </div>
-                            {uploadProgress[att.id] !== undefined && uploadProgress[att.id] >= 0 && uploadProgress[att.id] < 100 && (
-                                <div className="flex items-center gap-2">
-                                    <progress value={uploadProgress[att.id]} max="100" className="w-full [&::-webkit-progress-bar]:rounded-lg [&::-webkit-progress-value]:rounded-lg   [&::-webkit-progress-bar]:bg-slate-300 [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary" />
-                                    <span className="text-sm">{Math.round(uploadProgress[att.id])}%</span>
-                                </div>
-                            )}
                              <div className="space-y-1">
-                                <Label htmlFor={`notes-${att.id}`}>Notes for {att.fileName}</Label>
-                                <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="Describe the defect, location, etc."/>
+                                <Label htmlFor={`notes-${att.id}`} className="flex items-center gap-2">
+                                  <Sparkles className="h-4 w-4 text-primary" />
+                                  AI Generated Notes
+                                </Label>
+                                <Textarea id={`notes-${att.id}`} value={att.notes} onChange={(e) => handleNoteChange(att.id, e.target.value)} placeholder="AI analysis will appear here."/>
                              </div>
+                             {att.aiState.analysis && att.aiState.analysis.potentialDefects.length > 0 && (
+                                 <div className="space-y-2">
+                                    <Label className="text-sm">AI Suggested Defects:</Label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {att.aiState.analysis.potentialDefects.map(defect => (
+                                            <Badge key={defect} variant="secondary">{defect}</Badge>
+                                        ))}
+                                    </div>
+                                 </div>
+                             )}
+                              {att.aiState.error && (
+                                <Alert variant="destructive" className="text-xs">
+                                    <AlertTriangle className="h-3 w-3" />
+                                    <AlertDescription>
+                                        {att.aiState.error}
+                                    </AlertDescription>
+                                </Alert>
+                            )}
                         </div>
                     ))}
                     {attachments.length === 0 && <p className="text-sm text-center text-muted-foreground py-4">No photos attached yet.</p>}
@@ -270,11 +306,11 @@ export default function DefectReportSection({ initialData = null, formId: propFo
         </Card>
       </CardContent>
         <CardFooter>
-            <Button onClick={() => handleSaveReport()} className="w-full" disabled={isSaving || isUploading}>
+            <Button onClick={handleSaveReport} className="w-full" disabled={isSaving}>
               {isSaving ? (
                 <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Report...</>
               ) : (
-                <><Save className="mr-2 h-4 w-4" /> Save Report & Photos</>
+                <><Save className="mr-2 h-4 w-4" /> Save Report</>
               )}
             </Button>
         </CardFooter>
