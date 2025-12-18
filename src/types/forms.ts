@@ -144,13 +144,12 @@ export interface StripeQuantitiesDocument extends StripeQuantitiesData {
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Defect Report' | 'Video Report' | 'Stripe Quantities';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities';
     projectName: string;
     updatedAt: Timestamp;
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
-    { type: 'Defect Report', title: string, attachments: Omit<MediaAttachment, 'id' | 'fileUrl' | 'aiState'>[] } |
     { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );

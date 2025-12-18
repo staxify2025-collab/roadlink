@@ -168,49 +168,6 @@ export async function getStripeQuantitiesById(id: string): Promise<StripeQuantit
     }
 }
 
-// --- Defect Reports (Photo) ---
-export async function saveDefectReport(reportData: Partial<DefectReportData>): Promise<string> {
-    try {
-      const docRef = await addDoc(collection(db, "defectReports"), {
-        ...reportData,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      return docRef.id;
-    } catch (e) {
-      console.error("Error adding Defect Report document: ", e);
-      throw new Error("Failed to save Defect Report to Firestore.");
-    }
-}
-
-export async function updateDefectReport(id: string, reportData: Partial<DefectReportData>): Promise<void> {
-    try {
-        const reportDocRef = doc(db, "defectReports", id);
-        await updateDoc(reportDocRef, {
-            ...reportData,
-            updatedAt: serverTimestamp()
-        });
-    } catch (e) {
-        console.error("Error updating Defect Report document: ", e);
-        throw new Error("Failed to update Defect Report in Firestore.");
-    }
-}
-
-export async function getDefectReportById(id: string): Promise<DefectReportDocument | null> {
-    try {
-        const docRef = doc(db, "defectReports", id);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as DefectReportDocument;
-        } else {
-            return null;
-        }
-    } catch (e) {
-        console.error("Error fetching Defect Report by ID: ", e);
-        throw new Error("Failed to fetch Defect Report from Firestore.");
-    }
-}
-
 // --- Video Reports ---
 export async function saveVideoReport(reportData: VideoReportData): Promise<string> {
     try {
