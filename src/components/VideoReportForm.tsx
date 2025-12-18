@@ -61,7 +61,7 @@ export default function VideoReportForm({ initialData = null, formId: propFormId
   const startRecording = async () => {
     setError(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: true });
       streamRef.current = stream;
       if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -134,7 +134,7 @@ export default function VideoReportForm({ initialData = null, formId: propFormId
     setRecordingState("uploading");
 
     try {
-        const { url: uploadedVideoUrl } = await uploadPhoto(videoBlob, 'videos');
+        const { url: uploadedVideoUrl } = await uploadPhoto(videoBlob, 'videos', `video-report-${Date.now()}.webm`);
         setUploadProgress(100);
         setRecordingState("analyzing");
         toast({ title: "Video Uploaded", description: "Now starting AI analysis..." });
