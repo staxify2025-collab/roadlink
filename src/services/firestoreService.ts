@@ -2,7 +2,7 @@
 "use client";
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow, RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -211,6 +211,49 @@ export async function getVideoReportById(id: string): Promise<VideoReportDocumen
     }
 }
 
+// --- Road Assessments ---
+export async function saveRoadAssessment(reportData: RoadAssessmentData): Promise<string> {
+    try {
+      const docRef = await addDoc(collection(db, "roadAssessments"), {
+        ...reportData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return docRef.id;
+    } catch (e) {
+      console.error("Error adding Road Assessment document: ", e);
+      throw new Error("Failed to save Road Assessment to Firestore.");
+    }
+}
+
+export async function updateRoadAssessment(id: string, reportData: Partial<RoadAssessmentData>): Promise<void> {
+    try {
+        const reportDocRef = doc(db, "roadAssessments", id);
+        await updateDoc(reportDocRef, {
+            ...reportData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating Road Assessment document: ", e);
+        throw new Error("Failed to update Road Assessment in Firestore.");
+    }
+}
+
+export async function getRoadAssessmentById(id: string): Promise<RoadAssessmentDocument | null> {
+    try {
+        const docRef = doc(db, "roadAssessments", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as RoadAssessmentDocument;
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error fetching Road Assessment by ID: ", e);
+        throw new Error("Failed to fetch Road Assessment from Firestore.");
+    }
+}
+
 
 // --- AGGREGATED DASHBOARD FETCH ---
 export async function getAllEntriesGroupedByProject(): Promise<Record<string, DashboardEntry[]>> {
@@ -220,6 +263,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "fieldBookSummaryEntries", type: "Field Book" as const },
         { name: "videoReports", type: "Video Report" as const },
         { name: "stripeQuantities", type: "Stripe Quantities" as const },
+        { name: "roadAssessments", type: "Road Assessment" as const },
     ];
 
     const allEntries: DashboardEntry[] = [];
@@ -238,6 +282,8 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                  } else if (type === 'Field Book') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rows: data.rows || [], entryType: data.entryType };
                  } else if (type === 'Video Report') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, videoUrl: data.videoUrl };
+                 } else if (type === 'Road Assessment') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, videoUrl: data.videoUrl };
                  } else if (type === 'Stripe Quantities') {
                     const rows = (data.rows || []) as StripeQuantitiesRow[];

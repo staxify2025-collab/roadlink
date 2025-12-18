@@ -61,6 +61,8 @@ const getEntryDetails = (entry: DashboardEntry) => {
             return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachments.length} photos`, thumbnails };
         case 'Video Report':
              return { icon: <Video className="h-5 w-5 text-primary" />, date, info: `Video report for project` };
+        case 'Road Assessment':
+             return { icon: <Search className="h-5 w-5 text-primary" />, date, info: `AI road assessment` };
         case 'Project Photos':
             return { icon: <ImageIcon className="h-5 w-5 text-primary" />, date, info: `${entry.attachmentCount} photos` };
         case 'Stripe Quantities':
@@ -126,6 +128,9 @@ export default function DashboardPage() {
         break;
       case 'Video Report':
         path = `/video-report/edit/${entry.id}`;
+        break;
+      case 'Road Assessment':
+        path = `/road-assessment/edit/${entry.id}`;
         break;
       case 'Project Photos':
         path = `/project-photos/edit/${entry.id}`;

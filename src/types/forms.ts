@@ -4,6 +4,7 @@ import type { Timestamp } from 'firebase/firestore';
 import type { AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
 import { AnalyzeVideoReportOutput } from '@/ai/flows/analyze-video-report-flow';
 import { OcrResult } from '@/ai/flows/read-handwritten-notes-flow';
+import type { AnalyzeRoadVideoOutput } from '@/ai/flows/analyze-road-video-flow';
 
 // For FieldBookTable.tsx and FieldBookTableSummary.tsx
 export interface FieldBookRow {
@@ -139,19 +140,34 @@ export interface StripeQuantitiesDocument extends StripeQuantitiesData {
     id: string;
 }
 
+// For RoadAssessmentForm
+export interface RoadAssessmentData {
+  projectName: string;
+  reportDate: string; // ISO String
+  inspectorName: string;
+  videoUrl: string;
+  analysis?: AnalyzeRoadVideoOutput;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+export interface RoadAssessmentDocument extends RoadAssessmentData {
+    id: string; // Firestore document ID
+}
+
 
 // This is the unified, simplified type for the dashboard.
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities' | 'Road Assessment';
     projectName: string;
     updatedAt: Timestamp;
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
     { type: 'Video Report', videoUrl: string } |
-    { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
+    { type: 'Stripe Quantities', rowCount: number, totalMileage: number } |
+    { type: 'Road Assessment', videoUrl: string }
 );
 
 export type OcrFieldBookData = OcrResult;

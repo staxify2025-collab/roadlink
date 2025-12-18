@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Ruler, Car, Video, ScanLine } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Ruler, Car, Video, ScanLine, Search } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -16,6 +16,12 @@ const features = [
     description: 'Quickly capture defects with location while driving.',
     href: '/patrol-mode',
     icon: <Car className="h-8 w-8 text-primary" />,
+  },
+  {
+    title: 'Road Condition Assessment',
+    description: 'Upload dashcam video for AI-powered pavement analysis.',
+    href: '/road-assessment',
+    icon: <Search className="h-8 w-8 text-primary" />,
   },
   {
     title: 'OCR Field Book Scanner',
