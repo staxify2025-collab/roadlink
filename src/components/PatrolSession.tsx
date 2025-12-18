@@ -99,17 +99,17 @@ const PatrolSession = () => {
         };
         setDefects((prevDefects) => [newDefect, ...prevDefects]);
         
-        // Start AI analysis
-        analyzeDefectImage(defectId, e.target?.result as string);
+        analyzeDefectImage(defectId, file);
       };
       reader.readAsDataURL(file);
     }
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
   
-  const analyzeDefectImage = async (defectId: string, base64data: string) => {
+  const analyzeDefectImage = async (defectId: string, file: File) => {
     try {
-      const analysisResult = await analyzeDefect({ photoDataUri: base64data });
+      const { path } = await uploadPhoto(file, 'patrol-defects-temp');
+      const analysisResult = await analyzeDefect({ storagePath: path });
       setDefects(prev => prev.map(d => d.id === defectId ? { ...d, analysis: analysisResult, isAnalyzing: false } : d));
       toast({
         title: "AI Analysis Complete",

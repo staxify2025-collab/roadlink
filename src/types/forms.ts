@@ -148,7 +148,7 @@ export type DashboardEntry = {
 } & (
     { type: 'ALDOT BC-101', inspectorName: string } |
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
-    { type: 'Defect Report', title: string, attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[] } |
+    { type: 'Defect Report', title: string, attachments: Omit<MediaAttachment, 'id' | 'fileUrl' | 'aiState'>[] } |
     { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );

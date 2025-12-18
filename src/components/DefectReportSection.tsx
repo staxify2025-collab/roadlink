@@ -98,30 +98,30 @@ export default function DefectReportSection({ initialData = null, formId: propFo
             setAttachments(prev => [...prev, newAttachment]);
             
             try {
+                // Step 1: Upload photo and get storage path
                 const { url, path } = await uploadPhoto(file, 'inspections');
-                 setAttachments(prev => prev.map(att => att.id === newAttachment.id ? {...att, storagePath: url} : att));
                 
-                const reader = new FileReader();
-                reader.readAsDataURL(file);
-                reader.onloadend = async () => {
-                    const base64data = reader.result as string;
-                    try {
-                        const analysisResult = await analyzeDefect({ photoDataUri: base64data });
-                        setAttachments(prev => prev.map(att => att.id === newAttachment.id 
-                            ? { ...att, notes: analysisResult.description, aiState: { isAnalyzing: false, analysis: analysisResult } } 
-                            : att
-                        ));
-                    } catch (aiError) {
-                        console.error("AI Analysis failed:", aiError);
-                        setAttachments(prev => prev.map(att => att.id === newAttachment.id 
-                            ? { ...att, aiState: { isAnalyzing: false, error: "AI analysis failed." } }
-                            : att
-                        ));
-                    }
+                // Update attachment with final storage URL
+                setAttachments(prev => prev.map(att => att.id === newAttachment.id ? {...att, storagePath: url} : att));
+
+                // Step 2: Trigger AI analysis with the storage path
+                try {
+                    const analysisResult = await analyzeDefect({ storagePath: path });
+                    setAttachments(prev => prev.map(att => att.id === newAttachment.id 
+                        ? { ...att, notes: analysisResult.description, aiState: { isAnalyzing: false, analysis: analysisResult } } 
+                        : att
+                    ));
+                } catch (aiError) {
+                    console.error("AI Analysis failed:", aiError);
+                    setAttachments(prev => prev.map(att => att.id === newAttachment.id 
+                        ? { ...att, aiState: { isAnalyzing: false, error: "AI analysis failed." } }
+                        : att
+                    ));
                 }
             } catch (uploadError) {
                 console.error("Upload failed:", uploadError);
                 toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not upload ${file.name}.` });
+                // Remove the temporary attachment from UI
                 setAttachments(prev => prev.filter(att => att.id !== newAttachment.id));
             }
         }
@@ -178,9 +178,9 @@ export default function DefectReportSection({ initialData = null, formId: propFo
     
     const attachmentsForFirestore = attachments
         .filter(a => a.storagePath)
-        .map(({ id, fileUrl, ...rest }) => ({
+        .map(({ id, fileUrl, aiState, ...rest }) => ({
             ...rest,
-            analysis: rest.aiState.analysis || null
+            analysis: aiState.analysis || undefined
         }));
 
     try {

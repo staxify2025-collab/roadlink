@@ -1,7 +1,7 @@
 
 'use server';
 /**
- * @fileOverview An AI flow to analyze images of road defects.
+ * @fileOverview An AI flow to analyze images of road defects from Firebase Storage.
  *
  * - analyzeDefect - A function that handles the road defect image analysis process.
  * - AnalyzeDefectInput - The input type for the analyzeDefect function.
@@ -12,10 +12,10 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const AnalyzeDefectInputSchema = z.object({
-  photoDataUri: z
+  storagePath: z
     .string()
     .describe(
-      "A photo of a potential road defect, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      "The full path to an image file in Firebase Storage (e.g., 'inspections/your-image.jpg')."
     ),
 });
 export type AnalyzeDefectInput = z.infer<typeof AnalyzeDefectInputSchema>;
@@ -38,7 +38,7 @@ const prompt = ai.definePrompt({
   input: {schema: AnalyzeDefectInputSchema},
   output: {schema: AnalyzeDefectOutputSchema},
   prompt: `You are a road construction and pavement inspection expert AI.
-Analyze the provided image.
+Analyze the provided image from Firebase Storage.
 
 Your tasks are:
 1. Determine if the image primarily shows a road pavement surface. Set 'isRoadSurface' accordingly.
@@ -47,7 +47,7 @@ Your tasks are:
 4. Provide an overall condition score from 0 (very poor) to 100 (excellent). A brand new, flawless road is 100. A road with a severe pothole might be 20. A road with minor cracking might be 85.
 5. Write a concise description of what you see, justifying your analysis.
 
-Image: {{media url=photoDataUri}}
+Image: {{media url=(firebase_storage_uri storagePath)}}
 
 Respond with a JSON object matching the output schema.
 `,
@@ -60,9 +60,8 @@ const analyzeDefectFlow = ai.defineFlow(
     outputSchema: AnalyzeDefectOutputSchema,
   },
   async (input: AnalyzeDefectInput) => {
-    // Basic validation or pre-processing could happen here if needed
-    if (!input.photoDataUri.startsWith('data:image/')) {
-        throw new Error('Invalid image data URI. Must be an image.');
+    if (!input.storagePath) {
+        throw new Error('Firebase Storage path is required.');
     }
 
     const {output} = await prompt(input);
