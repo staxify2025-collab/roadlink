@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Ruler, Car, Video } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Camera, Ruler, Car, Video, ScanLine } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -18,10 +18,10 @@ const features = [
     icon: <Car className="h-8 w-8 text-primary" />,
   },
   {
-    title: 'Defect Reports (Photo & Notes)',
-    description: 'Capture photos of specific defects and save individual reports.',
+    title: 'OCR Field Book Scanner',
+    description: 'Scan handwritten field notes to create a digital report.',
     href: '/reports',
-    icon: <Camera className="h-8 w-8 text-primary" />,
+    icon: <ScanLine className="h-8 w-8 text-primary" />,
   },
     {
     title: 'Video Project Report',

@@ -1,7 +1,9 @@
+
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 import type { AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
 import { AnalyzeVideoReportOutput } from '@/ai/flows/analyze-video-report-flow';
+import { OcrResult } from '@/ai/flows/read-handwritten-notes-flow';
 
 // For FieldBookTable.tsx and FieldBookTableSummary.tsx
 export interface FieldBookRow {
@@ -23,7 +25,7 @@ export interface FieldBookRow {
 // Rows stored in Firestore should not have the client-side 'id'
 export interface FieldBookEntryData {
   projectName: string; 
-  rows: Omit<FieldBookRow, 'id'>[];
+  rows: Omit<FieldBookRow, 'id' | 'totalTons'>[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
   entryType: 'standard' | 'summary';
@@ -152,3 +154,5 @@ export type DashboardEntry = {
     { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number }
 );
+
+export type OcrFieldBookData = OcrResult;

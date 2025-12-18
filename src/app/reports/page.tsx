@@ -1,11 +1,12 @@
+
 import AppLayout from '@/components/layout/AppLayout';
-import DefectReportSection from '@/components/DefectReportSection';
+import OcrFieldBookForm from '@/components/OcrFieldBookForm';
 
 export default function DefectReportPage() {
   return (
     <AppLayout>
       <div className="flex justify-center">
-        <DefectReportSection />
+        <OcrFieldBookForm />
       </div>
     </AppLayout>
   );

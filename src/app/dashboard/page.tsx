@@ -117,6 +117,9 @@ export default function DashboardPage() {
         path = entry.entryType === 'summary' ? `/field-book-summary/edit/${entry.id}` : `/field-book/edit/${entry.id}`;
         break;
       case 'Defect Report':
+        // This feature is removed, but we keep the navigation to avoid crashing on old data.
+        // It will lead to a generic edit page that may or may not work.
+        // A better approach would be a migration, but for now this prevents a crash.
         path = `/reports/edit/${entry.id}`;
         break;
       case 'Project Photos':
@@ -240,6 +243,7 @@ export default function DashboardPage() {
                                         </TableHeader>
                                         <TableBody>
                                             {projects[projectName].map((entry) => {
+                                                if (entry.type === 'Defect Report') return null; // Hide old defect reports
                                                 const details = getEntryDetails(entry);
                                                 const canPrint = ['Defect Report', 'ALDOT BC-101', 'Field Book', 'Stripe Quantities'].includes(entry.type);
                                                 return (

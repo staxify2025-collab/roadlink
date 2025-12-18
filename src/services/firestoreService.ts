@@ -261,7 +261,6 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "aldotForms", type: "ALDOT BC-101" as const },
         { name: "fieldBookEntries", type: "Field Book" as const },
         { name: "fieldBookSummaryEntries", type: "Field Book" as const },
-        { name: "defectReports", type: "Defect Report" as const },
         { name: "videoReports", type: "Video Report" as const },
         { name: "stripeQuantities", type: "Stripe Quantities" as const },
     ];
@@ -281,8 +280,6 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, inspectorName: data.inspectorName || '' };
                  } else if (type === 'Field Book') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rows: data.rows || [], entryType: data.entryType };
-                 } else if (type === 'Defect Report') {
-                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, title: data.title, attachments: data.attachments || [] };
                  } else if (type === 'Video Report') {
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, videoUrl: data.videoUrl };
                  } else if (type === 'Stripe Quantities') {
