@@ -3,18 +3,24 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Camera, MapPin, AlertCircle, Loader2 } from 'lucide-react';
+import { Camera, MapPin, AlertCircle, Loader2, BarChart, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { uploadPhoto } from '@/lib/upload';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import Image from 'next/image';
 
 interface Coordinates {
   latitude: number;
   longitude: number;
+}
+
+interface AnalysisOutput {
+    suggested_paser_rating: string;
+    distress_type: string;
 }
 
 const PatrolSession = () => {
@@ -26,11 +32,17 @@ const PatrolSession = () => {
   const [inspectorName, setInspectorName] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
+  const [newInspectionId, setNewInspectionId] = useState<string | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<AnalysisOutput | null>(null);
+  const [lastCapturedImage, setLastCapturedImage] = useState<string | null>(null);
+
+
   const { toast } = useToast();
 
   const watchIdRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Effect for Geolocation
   useEffect(() => {
     if (!navigator.geolocation) {
       setError("Geolocation is not supported by your browser.");
@@ -64,6 +76,24 @@ const PatrolSession = () => {
     };
   }, [toast]);
 
+  // Effect for Firestore Listener
+  useEffect(() => {
+    if (!newInspectionId) return;
+
+    const unsubscribe = onSnapshot(doc(db, 'inspections', newInspectionId), (doc) => {
+        const data = doc.data();
+        if (data && data.output) {
+            setAnalysisResult({
+                suggested_paser_rating: data.output.suggested_paser_rating,
+                distress_type: data.output.distress_type,
+            });
+            unsubscribe(); // Stop listening once we have the result
+        }
+    });
+
+    return () => unsubscribe();
+  }, [newInspectionId]);
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -80,15 +110,17 @@ const PatrolSession = () => {
     
     setIsUploading(true);
     setError(null);
+    setAnalysisResult(null); // Reset previous result
+    setNewInspectionId(null);
+    setLastCapturedImage(URL.createObjectURL(file));
+
     toast({ title: "Uploading Photo..." });
 
     try {
-      // 1. Upload photo to Firebase Storage
       const { url: downloadURL } = await uploadPhoto(file, 'road_photos');
       toast({ title: "Upload Complete!", description: "Creating inspection record..." });
 
-      // 2. Create a new document in the 'inspections' collection
-      await addDoc(collection(db, 'inspections'), {
+      const docRef = await addDoc(collection(db, 'inspections'), {
         image: downloadURL,
         project_name: projectName,
         inspector_name: inspectorName,
@@ -96,10 +128,12 @@ const PatrolSession = () => {
         timestamp: serverTimestamp(),
         status: 'Analyzing...',
       });
+      
+      setNewInspectionId(docRef.id);
 
       toast({
         title: "Inspection Saved",
-        description: "A new defect record has been created in Firestore.",
+        description: `Record created. Now awaiting AI analysis for ID: ${docRef.id}.`,
       });
 
     } catch (err) {
@@ -113,7 +147,6 @@ const PatrolSession = () => {
       });
     } finally {
       setIsUploading(false);
-      // Clear the file input to allow capturing the same file again if needed
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -187,6 +220,48 @@ const PatrolSession = () => {
           )}
         </Button>
         <p className="text-xs text-center text-muted-foreground -mt-4">Project Name and Inspector Name must be filled to enable capture.</p>
+        
+        {/* --- Analysis Result Card --- */}
+        {(isUploading || analysisResult || lastCapturedImage) && !error && (
+            <Card className="bg-muted/30">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        {analysisResult ? <CheckCircle className="h-6 w-6 text-green-500" /> : <Loader2 className="h-6 w-6 animate-spin" />}
+                         Analysis Result
+                    </CardTitle>
+                    <CardDescription>
+                        {analysisResult ? `Analysis for inspection ID ${newInspectionId} is complete.` : `Awaiting AI analysis for new inspection...`}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                   {lastCapturedImage && (
+                        <div className="aspect-video bg-background rounded-lg flex items-center justify-center overflow-hidden">
+                             <Image src={lastCapturedImage} alt="Captured defect" width={300} height={200} className="object-cover" />
+                        </div>
+                   )}
+                    {analysisResult ? (
+                        <div className="space-y-4">
+                            <Alert>
+                                <BarChart className="h-4 w-4" />
+                                <AlertTitle>PASER Rating</AlertTitle>
+                                <AlertDescription className="font-bold text-lg">{analysisResult.suggested_paser_rating}</AlertDescription>
+                            </Alert>
+                            <Alert>
+                                <CheckCircle className="h-4 w-4" />
+                                <AlertTitle>Distress Type</AlertTitle>
+                                <AlertDescription className="font-bold text-lg">{analysisResult.distress_type}</AlertDescription>
+                            </Alert>
+                        </div>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center text-muted-foreground p-8 space-y-2">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                            <p>Processing...</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+        )}
+
 
       </CardContent>
       <CardFooter>
@@ -197,3 +272,5 @@ const PatrolSession = () => {
 };
 
 export default PatrolSession;
+
+    
