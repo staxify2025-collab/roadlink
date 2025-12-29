@@ -117,6 +117,8 @@ const PatrolSession = () => {
     toast({ title: "Uploading Photo..." });
 
     try {
+      // The 'uploadPhoto' function in lib/upload needs to be implemented
+      // to upload the file to Firebase Storage and return the download URL.
       const { url: downloadURL } = await uploadPhoto(file, 'road_photos');
       toast({ title: "Upload Complete!", description: "Creating inspection record..." });
 
