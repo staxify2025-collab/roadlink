@@ -12,8 +12,8 @@ const features = [
     icon: <LayoutDashboard className="h-8 w-8 text-primary" />,
   },
   {
-    title: 'Patrol Mode',
-    description: 'Quickly capture defects with location while driving.',
+    title: 'Pavement Analysis',
+    description: 'Capture and analyze pavement defects with your device camera and GPS.',
     href: '/patrol-mode',
     icon: <Car className="h-8 w-8 text-primary" />,
   },
