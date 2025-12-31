@@ -14,6 +14,8 @@ import type { RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
 import { analyzeRoadVideo, type AnalyzeRoadVideoOutput } from '@/ai/flows/analyze-road-video-flow';
 import { uploadPhoto } from '@/lib/upload';
 import { saveRoadAssessment, updateRoadAssessment } from '@/services/firestoreService';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
 
 type ProcessingState = "idle" | "uploading" | "analyzing" | "complete" | "error";
 
@@ -217,22 +219,33 @@ export default function RoadAssessmentForm({ initialData = null, formId: propFor
         {processingState === 'complete' && analysisResult && (
             <div className="space-y-4">
                 <h3 className="font-bold text-xl text-center">Analysis Results</h3>
-                <Alert>
-                    <AlertTitle className="font-semibold">Overall Condition</AlertTitle>
-                    <AlertDescription className="text-lg font-bold">{analysisResult.overallCondition}</AlertDescription>
-                </Alert>
-                <div className="border rounded-lg p-4 max-h-96 overflow-y-auto">
-                    <h4 className="font-semibold mb-2">Detected Defects ({analysisResult.defects.length})</h4>
-                    <ul className="space-y-3">
-                        {analysisResult.defects.map((defect, index) => (
-                            <li key={index} className="p-3 bg-muted/50 rounded-md text-sm">
-                                <p><strong className="w-24 inline-block">Timestamp:</strong> {defect.timestamp}</p>
-                                <p><strong className="w-24 inline-block">Type:</strong> {defect.type}</p>
-                                <p><strong className="w-24 inline-block">Severity:</strong> {defect.severity}</p>
-                                <p><strong className="w-24 inline-block">Description:</strong> {defect.description}</p>
-                            </li>
-                        ))}
-                    </ul>
+                <div className="border rounded-lg">
+                   <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Distress Type</TableHead>
+                                <TableHead>Severity</TableHead>
+                                <TableHead className="text-right">Est. Sq. Footage</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {analysisResult.distresses.length > 0 ? (
+                                analysisResult.distresses.map((distress, index) => (
+                                    <TableRow key={index}>
+                                        <TableCell className="font-medium">{distress.type}</TableCell>
+                                        <TableCell>{distress.severity}</TableCell>
+                                        <TableCell className="text-right">{distress.estimated_square_footage}</TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                                        No distresses identified in the video.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                 </div>
             </div>
         )}

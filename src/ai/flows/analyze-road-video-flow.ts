@@ -18,32 +18,14 @@ export const AnalyzeRoadVideoInputSchema = z.object({
 });
 export type AnalyzeRoadVideoInput = z.infer<typeof AnalyzeRoadVideoInputSchema>;
 
-const DefectDetectionSchema = z.object({
-  timestamp: z
-    .string()
-    .describe(
-      'The timestamp in the video where the defect is observed (e.g., "0:05.2").'
-    ),
-  type: z
-    .enum(['Pothole', 'Crack', 'Edge Deterioration', 'Good Pavement'])
-    .describe('The type of pavement condition detected.'),
-  description: z
-    .string()
-    .describe('A brief, one-sentence description of the observed defect.'),
-  severity: z
-    .enum(['Low', 'Medium', 'High', 'Critical'])
-    .describe('The assessed severity of the defect.'),
+const DistressSchema = z.object({
+    type: z.enum(["Alligator Cracking", "Longitudinal Cracking", "Pothole", "Rutting", "Other"]).describe("The type of distress identified."),
+    severity: z.enum(["Low", "Medium", "High"]).describe("The severity of the distress."),
+    estimated_square_footage: z.number().describe("The estimated square footage of the affected area."),
 });
 
 export const AnalyzeRoadVideoOutputSchema = z.object({
-  overallCondition: z
-    .enum(['Good', 'Fair', 'Poor'])
-    .describe(
-      'An overall assessment of the road condition based on the entire video.'
-    ),
-  defects: z
-    .array(DefectDetectionSchema)
-    .describe('A list of all defects detected in the video.'),
+    distresses: z.array(DistressSchema).describe("A list of all distresses identified in the video."),
 });
 export type AnalyzeRoadVideoOutput = z.infer<
   typeof AnalyzeRoadVideoOutputSchema
@@ -55,21 +37,18 @@ export async function analyzeRoadVideo(
   let operation: any;
   try {
     const genkitResponse = await ai.generate({
-      model: googleAI.model('veo-2.0-generate-001'),
-      prompt: `You are an expert pavement inspection engineer. Analyze the provided dashcam video of a road.
-Your task is to identify and list all observable pavement defects.
+      model: googleAI.model('gemini-1.5-flash'), // Using a cost-efficient and fast model
+      prompt: `You are a professional civil engineer specializing in pavement management.
+Analyze this video of a road surface. Identify any distresses (alligator cracking, longitudinal cracking, potholes, or rutting).
 
-For each defect, provide:
-1.  **Timestamp:** The exact time in the video when the defect is most visible.
-2.  **Type:** Classify the defect as 'Pothole', 'Crack', 'Edge Deterioration', or 'Good Pavement'.
-3.  **Description:** A concise, one-sentence summary of the defect.
-4.  **Severity:** Rate the severity as 'Low', 'Medium', 'High', or 'Critical'.
-
-After analyzing the entire video, provide an 'overallCondition' of 'Good', 'Fair', or 'Poor'.
+For each distress, provide:
+1.  Type
+2.  Severity (Low, Medium, High)
+3.  Estimated square footage
 
 Video for analysis: {{media url=videoUrl}}
 
-Respond with a JSON object that strictly follows the output schema.`,
+Output the final result strictly in JSON format.`,
       input: {
         videoUrl: input.videoUrl,
       },
@@ -77,30 +56,9 @@ Respond with a JSON object that strictly follows the output schema.`,
         schema: AnalyzeRoadVideoOutputSchema,
         format: 'json',
       },
-      config: {
-        durationSeconds: 59, // Set a realistic processing duration
-      },
     });
-
-    operation = genkitResponse.operation;
-
-    if (!operation) {
-      throw new Error('Expected the model to return an operation for video processing.');
-    }
-
-    // Poll for completion
-    while (!operation.done) {
-      await new Promise(resolve => setTimeout(resolve, 10000)); // wait 10 seconds
-      operation = await ai.checkOperation(operation);
-    }
-
-    if (operation.error) {
-      throw new Error(
-        'Video processing failed: ' + operation.error.message
-      );
-    }
-
-    const output = operation.output?.message?.content[0]?.data;
+    
+    const output = genkitResponse.output();
 
     if (!output) {
       throw new Error('AI analysis did not return a valid output.');
