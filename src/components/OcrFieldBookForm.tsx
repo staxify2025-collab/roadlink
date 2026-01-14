@@ -60,12 +60,12 @@ export default function OcrFieldBookForm() {
       
       const result = await readHandwrittenNotes({ storagePath });
       setOcrResult(result);
-      toast({ title: "Analysis Complete", description: "Review the extracted data below." });
+      toast({ title: "Analysis Complete", description: "Creating digital field book..." });
 
       // Save the result as a new field book entry
       const fieldBookPayload = {
         projectName,
-        rows: result.rows.map(row => ({...row, totalTons: ''})), // totalTons is not in the OCR schema
+        rows: result.rows,
         entryType: 'standard' as const,
       };
       const newId = await saveFieldBookEntry(fieldBookPayload, "fieldBookEntries");
@@ -78,6 +78,7 @@ export default function OcrFieldBookForm() {
           </Button>
         )
       });
+      // Redirect to the printable, read-only version
       router.push(`/field-book/${newId}/print`);
 
 

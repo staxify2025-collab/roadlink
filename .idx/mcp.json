@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "road-data-sqlite": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sqlite",
+        "--db",
+        "/path/to/your/road-assets.db"
+      ]
+    },
+    "weather-checker": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-everything"
+      ]
+    }
+  }
+}

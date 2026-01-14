@@ -1,4 +1,4 @@
-/**
+ 8/**
  * @fileoverview Defines a custom Handlebars helper for Genkit to resolve Firebase Storage URIs.
  */
 
