@@ -1,0 +1,205 @@
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T20:25:44.400Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T20:26:01.731Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:01.732Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:01.732Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T20:26:04.051Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T20:26:04.052Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T20:26:06.319Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:06.321Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:06.322Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T20:26:06.326Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:06.326Z] No OAuth tokens found
+[debug] [2026-01-15T20:26:06.326Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T23:19:15.339Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T23:19:17.517Z] No OAuth tokens found
+[debug] [2026-01-15T23:19:17.518Z] No OAuth tokens found
+[debug] [2026-01-15T23:19:17.519Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T23:36:40.338Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T23:37:08.568Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:08.568Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:08.570Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T23:37:10.852Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-15T23:37:10.873Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T23:37:13.113Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:13.117Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:13.117Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-15T23:37:13.118Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:13.118Z] No OAuth tokens found
+[debug] [2026-01-15T23:37:13.118Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-20T13:54:52.185Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-20T13:54:54.392Z] No OAuth tokens found
+[debug] [2026-01-20T13:54:54.396Z] No OAuth tokens found
+[debug] [2026-01-20T13:54:54.397Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-20T14:03:04.844Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-20T14:03:07.155Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:07.162Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:07.163Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-20T14:03:09.487Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-20T14:03:09.488Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-20T14:03:11.831Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:11.832Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:11.833Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-20T14:03:11.833Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:11.833Z] No OAuth tokens found
+[debug] [2026-01-20T14:03:11.834Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:29:17.441Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:29:19.679Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:19.680Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:19.681Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:29:29.136Z] Running auto auth
+[debug] [2026-01-22T12:29:29.371Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:29:29.980Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:29:29.981Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[debug] [2026-01-22T12:29:30.048Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.061Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.077Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.077Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.091Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.092Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.093Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.288Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.290Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:30.290Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firestore.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.310Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firestore.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.326Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/storage.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.326Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/storage.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.344Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.351Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.364Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/identitytoolkit.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.373Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/identitytoolkit.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.388Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/fcm.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.388Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/fcm.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.406Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/cloudfunctions.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.406Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/cloudfunctions.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.425Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseremoteconfig.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.425Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseremoteconfig.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.439Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseapphosting.googleapis.com [none]
+[debug] [2026-01-22T12:29:30.439Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseapphosting.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:30.456Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com [none]
+[debug] [2026-01-22T12:29:30.456Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:29:31.337Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com 403
+[debug] [2026-01-22T12:29:31.337Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com [omitted]
+[debug] [2026-01-22T12:29:31.502Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firestore.googleapis.com 200
+[debug] [2026-01-22T12:29:31.517Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firestore.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.551Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseapphosting.googleapis.com 200
+[debug] [2026-01-22T12:29:31.558Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseapphosting.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.581Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/fcm.googleapis.com 200
+[debug] [2026-01-22T12:29:31.581Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/fcm.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.603Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com 200
+[debug] [2026-01-22T12:29:31.603Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.612Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseremoteconfig.googleapis.com 200
+[debug] [2026-01-22T12:29:31.612Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseremoteconfig.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.637Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/identitytoolkit.googleapis.com 200
+[debug] [2026-01-22T12:29:31.637Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/identitytoolkit.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.672Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/cloudfunctions.googleapis.com 200
+[debug] [2026-01-22T12:29:31.678Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/cloudfunctions.googleapis.com [omitted]
+[debug] [2026-01-22T12:29:31.708Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/storage.googleapis.com 200
+[debug] [2026-01-22T12:29:31.708Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/storage.googleapis.com [omitted]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:29:31.756Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:29:31.757Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:29:31.760Z] No OAuth tokens found
+[debug] [2026-01-22T12:29:31.763Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:29:31.875Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:29:31.876Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:29:31.908Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:29:31.908Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:05.651Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:05.652Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:05.656Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.657Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.657Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:05.658Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:05.660Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:30:05.821Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:30:05.824Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[debug] [2026-01-22T12:30:05.846Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.846Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.848Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:05.848Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:05.890Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.892Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:05.893Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:05.893Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:05.896Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com [none]
+[debug] [2026-01-22T12:30:05.896Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:30:05.901Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com [none]
+[debug] [2026-01-22T12:30:05.902Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com x-goog-quota-user=projects/roadlink-2400-p8blo
+[debug] [2026-01-22T12:30:06.188Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com 403
+[debug] [2026-01-22T12:30:06.188Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebaseio.com [omitted]
+[debug] [2026-01-22T12:30:06.265Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com 200
+[debug] [2026-01-22T12:30:06.265Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/roadlink-2400-p8blo/services/firebasedataconnect.googleapis.com [omitted]
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:06.277Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.277Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.278Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.278Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.278Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.278Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.278Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:30:06.361Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:30:06.361Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:06.368Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.368Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:06.426Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.427Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.427Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.427Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.428Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.428Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.428Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.430Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.430Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.431Z] No OAuth tokens found
+[debug] [2026-01-22T12:30:06.431Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.431Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.433Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:30:06.434Z] >>> [apiv2][query] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo [none]
+[debug] [2026-01-22T12:30:06.542Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:30:06.543Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:06.555Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.560Z] > authorizing via signed-in user (spanlink2400@gmail.com)
+[debug] [2026-01-22T12:30:06.582Z] <<< [apiv2][status] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo 200
+[debug] [2026-01-22T12:30:06.587Z] <<< [apiv2][body] GET https://cloudbilling.googleapis.com/v1/projects/roadlink-2400-p8blo/billingInfo {"name":"projects/roadlink-2400-p8blo/billingInfo","projectId":"roadlink-2400-p8blo","billingAccountName":"billingAccounts/01AE40-062D42-711F43","billingEnabled":true}
+[error] Failed to fetch Firebase Project from Studio Workspace because WORKSPACE_SLUG environment variable is empty
+[debug] [2026-01-22T12:30:06.592Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2026-01-22T12:30:06.592Z] > authorizing via signed-in user (spanlink2400@gmail.com)
