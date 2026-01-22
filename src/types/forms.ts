@@ -1,4 +1,3 @@
-
 // src/types/forms.ts
 import type { Timestamp } from 'firebase/firestore';
 import type { AnalyzeDefectOutput } from '@/ai/flows/analyze-defect-flow';
@@ -73,32 +72,22 @@ export interface AldotFormData {
   updatedAt: Timestamp;
 }
 
-// For DefectReportSection.tsx (New for Photo reports)
-export interface MediaAttachment {
+// For ProjectPhotosManager.tsx
+export interface PhotoAttachment {
   id: string; // client-side UUID
-  type: 'image';
   fileName: string;
   fileUrl: string; // a local blob or data URI for previews
   storagePath: string; // path in Firebase Storage after upload
-  notes: string;
-  analysis?: AnalyzeDefectOutput;
-  location?: {
-    latitude: number;
-    longitude: number;
-  };
 }
 
-export interface DefectReportData {
+export interface ProjectPhotosData {
   projectName: string;
-  title: string;
-  reportDate: string; // ISO String
-  inspectorName: string;
-  attachments: Omit<MediaAttachment, 'id' | 'fileUrl'>[];
+  attachments: Omit<PhotoAttachment, 'id' | 'fileUrl'>[];
   createdAt?: any;
   updatedAt?: any;
 }
 
-export interface DefectReportDocument extends DefectReportData {
+export interface ProjectPhotosDocument extends ProjectPhotosData {
   id: string; // Firestore document ID
 }
 
@@ -159,7 +148,7 @@ export interface RoadAssessmentDocument extends RoadAssessmentData {
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities' | 'Road Assessment';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities' | 'Road Assessment' | 'Project Photos';
     projectName: string;
     updatedAt: Timestamp;
 } & (
@@ -167,7 +156,8 @@ export type DashboardEntry = {
     { type: 'Field Book', rows: FieldBookRow[], entryType: 'standard' | 'summary' } |
     { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number } |
-    { type: 'Road Assessment', videoUrl: string }
+    { type: 'Road Assessment', videoUrl: string } |
+    { type: 'Project Photos', attachmentCount: number }
 );
 
 export type OcrFieldBookData = OcrResult;

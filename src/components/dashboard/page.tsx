@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, Image as ImageIcon, Ruler, Search, X, Video } from 'lucide-react';
+import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, ImageIcon, Ruler, Search, X, Video } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
@@ -50,17 +50,8 @@ const getEntryDetails = (entry: DashboardEntry) => {
                 date,
                 info: `${entry.rows.length} rows` 
             };
-        case 'Defect Report':
-             const thumbnails = (
-                <div className="flex gap-1 mt-1">
-                    {entry.attachments.slice(0, 4).map((att, idx) => (
-                        <NextImage key={idx} src={att.storagePath} alt={att.fileName} width={32} height={32} className="w-8 h-8 object-cover rounded-sm" />
-                    ))}
-                </div>
-            );
-            return { icon: <Camera className="h-5 w-5 text-primary" />, date, info: `"${entry.title}" - ${entry.attachments.length} photos`, thumbnails };
         case 'Video Report':
-             return { icon: <Video className="h-5 w-5 text-primary" />, date, info: `Video report for project` };
+             return { icon: <Video className="h-5 w-5 text-primary" />, date, info: `Video report` };
         case 'Road Assessment':
              return { icon: <Search className="h-5 w-5 text-primary" />, date, info: `AI road assessment` };
         case 'Project Photos':
@@ -120,12 +111,6 @@ export default function DashboardPage() {
       case 'Field Book':
         path = entry.entryType === 'summary' ? `/field-book-summary/edit/${entry.id}` : `/field-book/edit/${entry.id}`;
         break;
-      case 'Defect Report':
-         // This feature is removed, but we keep the navigation to avoid crashing on old data.
-        // It will lead to a generic edit page that may or may not work.
-        // A better approach would be a migration, but for now this prevents a crash.
-        path = `/reports/edit/${entry.id}`;
-        break;
       case 'Video Report':
         path = `/video-report/edit/${entry.id}`;
         break;
@@ -152,9 +137,6 @@ export default function DashboardPage() {
   const handleExportPdf = (entry: DashboardEntry) => {
     let printUrl = '';
     switch (entry.type) {
-        case 'Defect Report':
-            printUrl = `/reports/${entry.id}/print`;
-            break;
         case 'ALDOT BC-101':
             printUrl = `/aldot-bc-101/${entry.id}/print`;
             break;
@@ -253,9 +235,8 @@ export default function DashboardPage() {
                                         </TableHeader>
                                         <TableBody>
                                             {projects[projectName].map((entry) => {
-                                                if (entry.type === 'Defect Report') return null; // Hide old defect reports
                                                 const details = getEntryDetails(entry);
-                                                const canPrint = ['Defect Report', 'ALDOT BC-101', 'Field Book', 'Stripe Quantities'].includes(entry.type);
+                                                const canPrint = ['ALDOT BC-101', 'Field Book', 'Stripe Quantities'].includes(entry.type);
                                                 return (
                                                     <TableRow key={`${entry.type}-${entry.id}`}>
                                                         <TableCell className="font-medium flex items-center gap-2">
@@ -264,7 +245,6 @@ export default function DashboardPage() {
                                                         <TableCell>{details?.date}</TableCell>
                                                         <TableCell>
                                                             {details?.info}
-                                                            {details && 'thumbnails' in details && details.thumbnails}
                                                         </TableCell>
                                                         <TableCell className="text-right space-x-2">
                                                             <Button variant="outline" size="sm" onClick={() => handleViewEntry(entry)}>

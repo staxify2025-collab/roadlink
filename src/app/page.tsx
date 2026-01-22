@@ -1,7 +1,7 @@
 
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Ruler, Car, Video, ScanLine, Search } from 'lucide-react';
+import { BookOpenText, Calculator, FlaskConical, ClipboardEdit, LayoutDashboard, ListChecks, Ruler, Car, Video, ScanLine, Search, ImageIcon } from 'lucide-react';
 import AppLayout from '@/components/layout/AppLayout';
 
 const features = [
@@ -29,7 +29,13 @@ const features = [
     href: '/reports',
     icon: <ScanLine className="h-8 w-8 text-primary" />,
   },
-    {
+  {
+    title: 'Project Photos',
+    description: 'Upload and manage photos for any project.',
+    href: '/dashboard', // Links to dashboard where photo management is initiated
+    icon: <ImageIcon className="h-8 w-8 text-primary" />,
+  },
+  {
     title: 'Video Project Report',
     description: 'Record video with audio narration for AI-powered report generation.',
     href: '/video-report',

@@ -2,7 +2,7 @@
 "use client";
 import { db } from '@/lib/firebase';
 import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, DefectReportData, DefectReportDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow, RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, ProjectPhotosData, ProjectPhotosDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow, RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
@@ -116,6 +116,50 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
         throw new Error(`Failed to fetch Field Book entry from Firestore collection ${collectionName}.`);
     }
 }
+
+// --- Project Photos ---
+export async function saveProjectPhotos(reportData: ProjectPhotosData): Promise<string> {
+    try {
+      const docRef = await addDoc(collection(db, "projectPhotos"), {
+        ...reportData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return docRef.id;
+    } catch (e) {
+      console.error("Error adding Project Photos document: ", e);
+      throw new Error("Failed to save Project Photos to Firestore.");
+    }
+}
+
+export async function updateProjectPhotos(id: string, reportData: Partial<ProjectPhotosData>): Promise<void> {
+    try {
+        const reportDocRef = doc(db, "projectPhotos", id);
+        await updateDoc(reportDocRef, {
+            ...reportData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating Project Photos document: ", e);
+        throw new Error("Failed to update Project Photos in Firestore.");
+    }
+}
+
+export async function getProjectPhotosById(id: string): Promise<ProjectPhotosDocument | null> {
+    try {
+        const docRef = doc(db, "projectPhotos", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as ProjectPhotosDocument;
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error fetching Project Photos by ID: ", e);
+        throw new Error("Failed to fetch Project Photos from Firestore.");
+    }
+}
+
 
 // --- Stripe Quantities ---
 export async function saveStripeQuantities(entryData: Omit<StripeQuantitiesDocument, 'id'>): Promise<string> {
@@ -264,6 +308,7 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "videoReports", type: "Video Report" as const },
         { name: "stripeQuantities", type: "Stripe Quantities" as const },
         { name: "roadAssessments", type: "Road Assessment" as const },
+        { name: "projectPhotos", type: "Project Photos" as const },
     ];
 
     const allEntries: DashboardEntry[] = [];
@@ -289,6 +334,9 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                     const rows = (data.rows || []) as StripeQuantitiesRow[];
                     const totalMileage = rows.reduce((sum, row) => sum + parseFloat(row.mileage || '0'), 0);
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, rowCount: rows.length, totalMileage };
+                 } else if (type === 'Project Photos') {
+                    const attachments = (data.attachments || []);
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, attachmentCount: attachments.length };
                  }
                 
                 if (entry) {
