@@ -2,7 +2,7 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, RouteGuard } from '@/contexts/AuthContext';
 
 const APP_NAME = "RoadLink 2400";
 const APP_DESCRIPTION = "Road Paving Project Inspection App";
@@ -43,8 +43,10 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <AuthProvider>
-          {children}
-          <Toaster />
+          <RouteGuard>
+            {children}
+            <Toaster />
+          </RouteGuard>
         </AuthProvider>
       </body>
     </html>

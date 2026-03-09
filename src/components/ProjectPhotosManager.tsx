@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { useRouter } from 'next/navigation';
 import { Progress } from './ui/progress';
 import { uploadPhoto } from '@/lib/upload';
+import { useAuth } from '@/contexts/AuthContext';
 import { saveProjectPhotos, updateProjectPhotos } from '@/services/firestoreService';
 import type { ProjectPhotosDocument, PhotoAttachment } from '@/types/forms';
 import Image from 'next/image';
@@ -33,7 +34,8 @@ export default function ProjectPhotosManager({ initialData = null, formId: propF
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const router = useRouter();
-
+  const { tenantId } = useAuth();
+  
   useEffect(() => {
     if (initialData && propFormId) {
       setProjectName(initialData.projectName);
@@ -105,11 +107,14 @@ export default function ProjectPhotosManager({ initialData = null, formId: propF
     const attachmentsToSave = attachments.map(({ id, fileUrl, ...rest }) => rest);
 
     try {
+        if (!tenantId) {
+            throw new Error("No active tenant configuration found.");
+        }
         if(formId) {
             await updateProjectPhotos(formId, { projectName, attachments: attachmentsToSave });
             toast({ title: "Photo Album Updated", description: "Your changes have been saved." });
         } else {
-            const newId = await saveProjectPhotos({ projectName, attachments: attachmentsToSave });
+            const newId = await saveProjectPhotos({ projectName, attachments: attachmentsToSave }, tenantId);
             setFormId(newId);
             setIsEditMode(true);
             toast({ title: "Photo Album Created", description: "New album saved successfully." });

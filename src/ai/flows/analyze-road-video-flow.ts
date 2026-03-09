@@ -9,7 +9,7 @@
  */
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
+import { googleAI, gemini15Flash } from '@genkit-ai/googleai';
 
 export const AnalyzeRoadVideoInputSchema = z.object({
   videoUrl: z
@@ -37,7 +37,7 @@ export async function analyzeRoadVideo(
   let operation: any;
   try {
     const genkitResponse = await ai.generate({
-      model: googleAI.model('gemini-1.5-flash'), // Using a cost-efficient and fast model
+      model: 'googleai/gemini-1.5-flash',
       prompt: `You are a professional civil engineer specializing in pavement management.
 Analyze this video of a road surface. Identify any distresses (alligator cracking, longitudinal cracking, potholes, or rutting).
 
@@ -46,19 +46,16 @@ For each distress, provide:
 2.  Severity (Low, Medium, High)
 3.  Estimated square footage
 
-Video for analysis: {{media url=videoUrl}}
+Video for analysis: ${input.videoUrl}
 
 Output the final result strictly in JSON format.`,
-      input: {
-        videoUrl: input.videoUrl,
-      },
       output: {
         schema: AnalyzeRoadVideoOutputSchema,
         format: 'json',
       },
     });
     
-    const output = genkitResponse.output();
+    const output = genkitResponse.output;
 
     if (!output) {
       throw new Error('AI analysis did not return a valid output.');

@@ -1,9 +1,59 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Any authenticated user can read/write any document
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.isAdmin == true ||
+        request.auth.token.tenantID == 'staxify-internal' ||
+        request.auth.token.email.lower().matches('.*staxify.*')
+      );
+    }
+
+    function isTenantMember(tenantId) {
+      return request.auth != null && (
+        request.auth.token.tenantID == tenantId ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantId == tenantId
+      );
+    }
+
+    // Rules for top-level collections with tenantId field
+    match /{collectionName}/{docId} {
+      allow read, write: if isAdmin() || (
+        request.auth != null && (
+          collectionName in [
+            'aldotForms', 
+            'fieldBookEntries', 
+            'fieldBookSummaryEntries', 
+            'videoReports', 
+            'stripeQuantities', 
+            'roadAssessments', 
+            'projectPhotos', 
+            'deliveryTickets'
+          ] && (
+            (resource != null && resource.data.tenantId == request.auth.token.tenantID) ||
+            (request.resource != null && request.resource.data.tenantId == request.auth.token.tenantID) ||
+            isTenantMember(resource != null ? resource.data.tenantId : request.resource.data.tenantId)
+          )
+        )
+      );
+    }
+
+    // Companies and nested resources
+    match /companies/{tenantId} {
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update: if isAdmin() || isTenantMember(tenantId);
+
+      match /inspections/{inspectionId} {
+        allow read, write: if isAdmin() || isTenantMember(tenantId);
+      }
+    }
+
+    // User profiles
+    match /users/{userId} {
+       allow create, read, update: if request.auth != null && request.auth.uid == userId;
+       allow read: if isAdmin();
     }
   }
 }

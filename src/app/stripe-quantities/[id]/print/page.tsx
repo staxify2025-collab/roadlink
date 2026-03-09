@@ -6,7 +6,7 @@ import { getStripeQuantitiesById } from '@/services/firestoreService';
 import type { StripeQuantitiesDocument, StripeQuantitiesRow } from '@/types/forms';
 import { Loader2, AlertTriangle, Ruler, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
-import type { Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 
 const formatDateSafe = (dateValue: string | Timestamp | undefined): string => {
@@ -129,7 +129,7 @@ export default function PrintStripeQuantitiesPage() {
               <tr key={rowIndex}>
                 <td>{rowIndex + 1}</td>
                 {columns.map(col => (
-                  <td key={col.key}>{row[col.key as keyof StripeQuantitiesRow] || ''}</td>
+                  <td key={col.key}>{(row as any)[col.key] || ''}</td>
                 ))}
               </tr>
             ))}

@@ -1,15 +1,16 @@
 
 "use client";
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup } from 'firebase/firestore';
-import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, ProjectPhotosData, ProjectPhotosDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow, RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
+import { collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, doc, updateDoc, deleteDoc, getDoc, collectionGroup, where } from 'firebase/firestore';
+import type { AldotFormData, FieldBookEntryDocument, FieldBookRow, ProjectPhotosData, ProjectPhotosDocument, VideoReportData, VideoReportDocument, FieldBookEntryData, DashboardEntry, StripeQuantitiesData, StripeQuantitiesDocument, StripeQuantitiesRow, RoadAssessmentData, RoadAssessmentDocument, DeliveryTicketData, DeliveryTicketDocument } from '@/types/forms';
 
 
 // --- ALDOT BC-101 Form ---
-export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
+export async function saveAldotForm(formData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>, tenantId: string): Promise<string> {
   try {
     const dataToSave = {
       ...formData,
+      tenantId,
       date: formData.date || '', // ensure it's a string
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -66,11 +67,13 @@ export async function getAldotFormById(id: string): Promise<AldotFormData | null
 // --- Field Book Entries (Original and Summary) ---
 export async function saveFieldBookEntry(
   entryData: Partial<FieldBookEntryData>,
-  collectionName: "fieldBookEntries" | "fieldBookSummaryEntries"
+  collectionName: "fieldBookEntries" | "fieldBookSummaryEntries",
+  tenantId: string
 ): Promise<string> {
   try {
     const docRef = await addDoc(collection(db, collectionName), {
       ...entryData,
+      tenantId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
@@ -118,10 +121,11 @@ export async function getFieldBookEntryById(id: string, collectionName: "fieldBo
 }
 
 // --- Project Photos ---
-export async function saveProjectPhotos(reportData: ProjectPhotosData): Promise<string> {
+export async function saveProjectPhotos(reportData: ProjectPhotosData, tenantId: string): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, "projectPhotos"), {
         ...reportData,
+        tenantId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -162,10 +166,11 @@ export async function getProjectPhotosById(id: string): Promise<ProjectPhotosDoc
 
 
 // --- Stripe Quantities ---
-export async function saveStripeQuantities(entryData: Omit<StripeQuantitiesDocument, 'id'>): Promise<string> {
+export async function saveStripeQuantities(entryData: Omit<StripeQuantitiesDocument, 'id'>, tenantId: string): Promise<string> {
     try {
         const dataToSave = {
             ...entryData,
+            tenantId,
             reportDate: Timestamp.fromDate(new Date(entryData.reportDate + 'T00:00:00Z')),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
@@ -213,10 +218,11 @@ export async function getStripeQuantitiesById(id: string): Promise<StripeQuantit
 }
 
 // --- Video Reports ---
-export async function saveVideoReport(reportData: VideoReportData): Promise<string> {
+export async function saveVideoReport(reportData: VideoReportData, tenantId: string): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, "videoReports"), {
         ...reportData,
+        tenantId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -256,10 +262,11 @@ export async function getVideoReportById(id: string): Promise<VideoReportDocumen
 }
 
 // --- Road Assessments ---
-export async function saveRoadAssessment(reportData: RoadAssessmentData): Promise<string> {
+export async function saveRoadAssessment(reportData: RoadAssessmentData, tenantId: string): Promise<string> {
     try {
       const docRef = await addDoc(collection(db, "roadAssessments"), {
         ...reportData,
+        tenantId,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -298,9 +305,53 @@ export async function getRoadAssessmentById(id: string): Promise<RoadAssessmentD
     }
 }
 
+// --- Delivery Tickets ---
+export async function saveDeliveryTicket(ticketData: Omit<DeliveryTicketData, 'id' | 'createdAt' | 'updatedAt'>, tenantId: string): Promise<string> {
+    try {
+        const dataToSave = {
+            ...ticketData,
+            tenantId,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        };
+        const docRef = await addDoc(collection(db, "deliveryTickets"), dataToSave);
+        return docRef.id;
+    } catch (e) {
+        console.error("Error adding delivery ticket: ", e);
+        throw new Error("Failed to save delivery ticket to Firestore.");
+    }
+}
+
+export async function updateDeliveryTicket(id: string, ticketData: Partial<DeliveryTicketData>): Promise<void> {
+    try {
+        const docRef = doc(db, "deliveryTickets", id);
+        await updateDoc(docRef, {
+            ...ticketData,
+            updatedAt: serverTimestamp()
+        });
+    } catch (e) {
+        console.error("Error updating delivery ticket: ", e);
+        throw new Error("Failed to update delivery ticket in Firestore.");
+    }
+}
+
+export async function getDeliveryTicketById(id: string): Promise<DeliveryTicketDocument | null> {
+    try {
+        const docRef = doc(db, "deliveryTickets", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return { id: docSnap.id, ...docSnap.data() } as DeliveryTicketDocument;
+        }
+        return null;
+    } catch (e) {
+        console.error("Error fetching delivery ticket by ID: ", e);
+        throw new Error("Failed to fetch delivery ticket from Firestore.");
+    }
+}
+
 
 // --- AGGREGATED DASHBOARD FETCH ---
-export async function getAllEntriesGroupedByProject(): Promise<Record<string, DashboardEntry[]>> {
+export async function getAllEntriesGroupedByProject(tenantId: string): Promise<Record<string, DashboardEntry[]>> {
     const collectionsToFetch = [
         { name: "aldotForms", type: "ALDOT BC-101" as const },
         { name: "fieldBookEntries", type: "Field Book" as const },
@@ -309,12 +360,18 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
         { name: "stripeQuantities", type: "Stripe Quantities" as const },
         { name: "roadAssessments", type: "Road Assessment" as const },
         { name: "projectPhotos", type: "Project Photos" as const },
+        { name: "deliveryTickets", type: "Delivery Ticket" as const },
     ];
 
     const allEntries: DashboardEntry[] = [];
     const allPromises = collectionsToFetch.map(async ({ name, type }) => {
         const collRef = collection(db, name);
-        const q = query(collRef, orderBy("updatedAt", "desc"), limit(100));
+        const q = query(
+          collRef, 
+          where("tenantId", "==", tenantId),
+          orderBy("updatedAt", "desc"), 
+          limit(100)
+        );
         const snapshot = await getDocs(q);
         
         snapshot.forEach(doc => {
@@ -337,6 +394,8 @@ export async function getAllEntriesGroupedByProject(): Promise<Record<string, Da
                  } else if (type === 'Project Photos') {
                     const attachments = (data.attachments || []);
                     entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, attachmentCount: attachments.length };
+                 } else if (type === 'Delivery Ticket') {
+                    entry = { type, id: doc.id, projectName: data.projectName, updatedAt: data.updatedAt, ticketNumber: data.ticketNumber, tons: data.tons };
                  }
                 
                 if (entry) {

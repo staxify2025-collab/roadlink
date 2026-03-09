@@ -97,7 +97,7 @@ const TonnageCalculatorForm = () => {
           <Button type="submit" className="w-full">Calculate</Button>
           {results && (
             <div className="w-full space-y-3">
-              <Alert variant="outline" className="text-center">
+              <Alert variant="default" className="text-center bg-background border text-foreground">
                 <Ruler className="h-5 w-5 text-muted-foreground inline-block mr-2" />
                 <AlertTitle className="font-medium inline">Calculated Area</AlertTitle>
                 <AlertDescription className="text-md font-semibold text-muted-foreground ml-1 inline">

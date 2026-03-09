@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { ScanLine, UploadCloud, Loader2, AlertTriangle, FileDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { uploadPhoto } from '@/lib/upload';
@@ -15,9 +16,10 @@ import { useRouter } from 'next/navigation';
 import { saveFieldBookEntry } from '@/services/firestoreService';
 
 export default function OcrFieldBookForm() {
+  const { tenantId } = useAuth();
   const [projectName, setProjectName] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
   
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -28,13 +30,29 @@ export default function OcrFieldBookForm() {
   const router = useRouter();
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const url = URL.createObjectURL(file);
-      setImageUrl(url);
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      setImageFiles(prev => [...prev, ...files]);
+      
+      const newUrls = files.map(file => URL.createObjectURL(file));
+      setImageUrls(prev => [...prev, ...newUrls]);
+      
       setOcrResult(null); // Reset previous results
     }
+    // reset input value so the same file could be selected again if needed
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
+    setImageUrls(prev => {
+      const newUrls = [...prev];
+      URL.revokeObjectURL(newUrls[index]); // Free memory
+      newUrls.splice(index, 1);
+      return newUrls;
+    });
   };
 
   const triggerFileInput = () => {
@@ -42,8 +60,8 @@ export default function OcrFieldBookForm() {
   };
 
   const handleAnalyze = async () => {
-    if (!imageFile) {
-      setError("Please select an image file first.");
+    if (imageFiles.length === 0) {
+      setError("Please select at least one image file first.");
       return;
     }
     if (!projectName) {
@@ -51,24 +69,47 @@ export default function OcrFieldBookForm() {
       return;
     }
 
+    if (!tenantId) {
+      setError("You must be logged in with a valid tenant to perform OCR analysis.");
+      return;
+    }
+
     setIsAnalyzing(true);
     setError(null);
 
     try {
-      const { path: storagePath } = await uploadPhoto(imageFile, 'ocr-scans');
-      toast({ title: "Image Uploaded", description: "Now analyzing with OCR..." });
+      toast({ title: "Uploading Images", description: `Uploading ${imageFiles.length} images...` });
       
-      const result = await readHandwrittenNotes({ storagePath });
+      const storagePaths: string[] = [];
+      for (const file of imageFiles) {
+          const { path } = await uploadPhoto(file, 'ocr-scans');
+          storagePaths.push(path);
+      }
+      
+      toast({ title: "Upload Complete", description: "Now analyzing with OCR..." });
+      
+      const result = await readHandwrittenNotes({ storagePaths });
       setOcrResult(result);
       toast({ title: "Analysis Complete", description: "Creating digital field book..." });
 
       // Save the result as a new field book entry
       const fieldBookPayload = {
         projectName,
-        rows: result.rows,
+        rows: result.rows.map(r => ({
+          sta1: r.sta1 || "",
+          sta2: r.sta2 || "",
+          length: r.length || "",
+          width: r.width || "",
+          sy: r.sy || "",
+          ticket: r.ticket || "",
+          tons: r.tons || "",
+          lbs: r.lbs || "",
+          rate: r.rate || "",
+          remarks: r.remarks || ""
+        })),
         entryType: 'standard' as const,
       };
-      const newId = await saveFieldBookEntry(fieldBookPayload, "fieldBookEntries");
+      const newId = await saveFieldBookEntry(fieldBookPayload, "fieldBookEntries", tenantId);
       toast({ 
         title: "Field Book Entry Created", 
         description: "A new entry has been saved from the scanned notes.",
@@ -122,18 +163,49 @@ export default function OcrFieldBookForm() {
           />
         </div>
 
-        <div 
-          className="border-2 border-dashed border-muted-foreground rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors"
-          onClick={triggerFileInput}
-        >
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-          {imageUrl ? (
-            <Image src={imageUrl} alt="Uploaded field book" width={500} height={300} className="mx-auto rounded-md object-contain max-h-64" />
-          ) : (
+        <div className="space-y-4">
+          <div 
+            className="border-2 border-dashed border-muted-foreground rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors focus-within:ring-2 focus-within:ring-primary focus-within:border-transparent"
+            onClick={triggerFileInput}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') triggerFileInput(); }}
+            tabIndex={0}
+            role="button"
+            aria-label="Upload field book images"
+          >
+            <input 
+              ref={fileInputRef} 
+              type="file" 
+              accept="image/*" 
+              multiple 
+              className="hidden" 
+              onChange={handleFileChange} 
+            />
             <div className="flex flex-col items-center gap-2 text-muted-foreground">
               <UploadCloud className="h-10 w-10" />
-              <p className="font-semibold">Click to upload an image</p>
-              <p className="text-xs">PNG, JPG, or WEBP</p>
+              <p className="font-semibold">Click to upload images</p>
+              <p className="text-xs">Select one or more pages (PNG, JPG, WEBP). Order them progressively (e.g. Page 1 Left, Page 1 Right, Page 2 Left...).</p>
+            </div>
+          </div>
+
+          {imageUrls.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
+              {imageUrls.map((url, idx) => (
+                <div key={idx} className="relative group rounded-md overflow-hidden border">
+                   <div className="absolute top-1 left-1 bg-black/60 text-white text-xs px-2 py-1 rounded-sm z-10 font-mono">
+                     Pg {idx + 1}
+                   </div>
+                   <Image src={url} alt={`Uploaded field book page ${idx + 1}`} width={300} height={200} className="object-cover w-full h-32" />
+                   <button 
+                     type="button"
+                     onClick={(e) => { e.stopPropagation(); removeImage(idx); }}
+                     className="absolute top-1 right-1 bg-red-500 hover:bg-red-600 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                     aria-label={`Remove image ${idx + 1}`}
+                   >
+                     {/* Using a simple X icon instead of importing purely for brevity, could use a lucide icon */}
+                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                   </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -146,7 +218,7 @@ export default function OcrFieldBookForm() {
         )}
       </CardContent>
       <CardFooter>
-        <Button onClick={handleAnalyze} className="w-full" disabled={isAnalyzing || !imageFile || !projectName}>
+        <Button onClick={handleAnalyze} className="w-full" disabled={isAnalyzing || imageFiles.length === 0 || !projectName}>
           {isAnalyzing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}
           Analyze & Create Printable Form
         </Button>

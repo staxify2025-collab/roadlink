@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { FileDown, Ruler, Save, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/contexts/AuthContext';
 import { saveStripeQuantities, updateStripeQuantities } from '@/services/firestoreService';
 import type { StripeQuantitiesRow, StripeQuantitiesDocument } from '@/types/forms';
 import { useRouter } from 'next/navigation';
@@ -72,6 +73,7 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
   const [rows, setRows] = useState<StripeQuantitiesRow[]>(generateInitialRows(50));
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   const [isSaving, setIsSaving] = useState(false);
@@ -126,6 +128,11 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
       setIsSaving(false);
       return;
     }
+    if (!tenantId) {
+      toast({ title: "Error", description: "You must be signed in with a valid tenant to save data.", variant: "destructive" });
+      setIsSaving(false);
+      return;
+    }
 
     const payload = { projectName, reportDate, rows: nonEmptyRowsData };
 
@@ -134,7 +141,7 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
         await updateStripeQuantities(formId, payload);
         toast({ title: "Entry Updated!", description: "Stripe quantities have been successfully updated." });
       } else {
-        const newId = await saveStripeQuantities({ ...payload, createdAt: new Date() as any, updatedAt: new Date() as any });
+        const newId = await saveStripeQuantities({ ...payload, createdAt: new Date() as any, updatedAt: new Date() as any }, tenantId);
         if (newId) {
           setFormId(newId);
           setIsEditMode(true);
@@ -219,7 +226,7 @@ const StripeQuantitiesForm: FC<StripeQuantitiesFormProps> = ({ initialData = nul
                   <TableCell className="font-medium text-center">{rowIndex + 1}</TableCell>
                   {columns.map((col) => {
                     const key = col.key as keyof Omit<StripeQuantitiesRow, 'id'>;
-                    const isCalculated = ['footage', 'mileage'].includes(key);
+                    const isCalculated = ['footage', 'mileage'].includes(key as string);
                     return (
                       <TableCell key={col.key} className="p-1">
                         <Input

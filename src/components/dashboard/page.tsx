@@ -15,6 +15,7 @@ import type { DashboardEntry } from '@/types/forms';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import {
   Accordion,
   AccordionContent,
@@ -70,13 +71,15 @@ export default function DashboardPage() {
   
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
 
   useEffect(() => {
     const fetchAllData = async () => {
+      if (!tenantId) return;
       setLoading(true);
       setError(null);
       try {
-        const groupedEntries = await getAllEntriesGroupedByProject();
+        const groupedEntries = await getAllEntriesGroupedByProject(tenantId);
         setProjects(groupedEntries);
       } catch (err) {
         console.error("Error fetching dashboard data:", err);
@@ -89,7 +92,7 @@ export default function DashboardPage() {
     };
 
     fetchAllData();
-  }, [toast]);
+  }, [toast, tenantId]);
 
   const filteredProjectNames = useMemo(() => {
     if (!debouncedSearchQuery) {

@@ -1,0 +1,5 @@
+﻿next.config.ts(8,3): error TS2353: Object literal may only specify known properties, and 'skipWaiting' does not exist in type 'PWAConfig'.
+src/components/FieldBookTable.tsx(264,69): error TS2345: Argument of type 'keyof FieldBookRow' is not assignable to parameter of type 'string'.
+  Type 'number' is not assignable to type 'string'.
+src/components/StripeQuantitiesForm.tsx(229,74): error TS2345: Argument of type 'keyof StripeQuantitiesRow' is not assignable to parameter of type 'string'.
+  Type 'number' is not assignable to type 'string'.

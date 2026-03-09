@@ -6,13 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, ImageIcon, Ruler, Search, X, Video } from 'lucide-react';
+import { Loader2, AlertTriangle, BookOpenText, ClipboardEdit, ListChecks, Edit, Camera, FileDown, ImageIcon, Ruler, Search, X, Video, ArrowLeft } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
     getAllEntriesGroupedByProject,
 } from '@/services/firestoreService';
 import type { DashboardEntry } from '@/types/forms';
 import { format } from 'date-fns';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -54,6 +55,10 @@ const getEntryDetails = (entry: DashboardEntry) => {
              return { icon: <Video className="h-5 w-5 text-primary" />, date, info: `Video report` };
         case 'Stripe Quantities':
             return { icon: <Ruler className="h-5 w-5 text-primary" />, date, info: `${entry.rowCount} rows, ${entry.totalMileage.toFixed(2)} total miles` };
+        case 'Delivery Ticket':
+            return { icon: <FileDown className="h-5 w-5 text-primary" />, date, info: `Ticket #${entry.ticketNumber}, ${entry.tons} tons` };
+        default:
+            return { icon: <ClipboardEdit className="h-5 w-5 text-primary" />, date, info: '' };
     }
 }
 
@@ -64,15 +69,24 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery] = useDebounce(searchQuery, 300);
   
+  const { tenantId, isLoading: isAuthLoading } = useAuth();
+  
   const { toast } = useToast();
   const router = useRouter();
 
   useEffect(() => {
     const fetchAllData = async () => {
+      if (isAuthLoading) return;
+
+      if (!tenantId) {
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       setError(null);
       try {
-        const groupedEntries = await getAllEntriesGroupedByProject();
+        const groupedEntries = await getAllEntriesGroupedByProject(tenantId);
         setProjects(groupedEntries);
       } catch (err) {
         console.error("Error fetching dashboard data:", err);
@@ -85,7 +99,7 @@ export default function DashboardPage() {
     };
 
     fetchAllData();
-  }, [toast]);
+  }, [tenantId, isAuthLoading, toast]);
 
   const filteredProjectNames = useMemo(() => {
     if (!debouncedSearchQuery) {
@@ -113,6 +127,9 @@ export default function DashboardPage() {
       case 'Stripe Quantities':
         path = `/stripe-quantities/edit/${entry.id}`;
         break;
+      case 'Delivery Ticket':
+        path = `/delivery-tickets/edit/${entry.id}`;
+        break;
       default:
         toast({
           variant: "destructive",
@@ -138,6 +155,9 @@ export default function DashboardPage() {
         case 'Stripe Quantities':
             printUrl = `/stripe-quantities/${entry.id}/print`;
             break;
+        case 'Delivery Ticket':
+            // Delivery tickets might not have a print view, or it's just the image
+            return;
         default:
             return;
     }
@@ -210,8 +230,24 @@ export default function DashboardPage() {
                     <Accordion type="single" collapsible className="w-full" defaultValue={filteredProjectNames.length === 1 ? filteredProjectNames[0] : undefined}>
                         {filteredProjectNames.map(projectName => (
                             <AccordionItem value={projectName} key={projectName}>
-                                <AccordionTrigger className="text-xl font-medium hover:no-underline">
-                                    {projectName}
+                                <AccordionTrigger className="text-xl font-medium hover:no-underline" onClick={(e) => {
+                                    // If we click the name specifically, go to project page
+                                    // Otherwise the accordion trigger handles expansion
+                                }}>
+                                    <div className="flex items-center gap-2 group">
+                                        {projectName}
+                                        <Button 
+                                            variant="ghost" 
+                                            size="sm" 
+                                            className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                router.push(`/dashboard/project/${encodeURIComponent(projectName)}`);
+                                            }}
+                                        >
+                                            View Package <ArrowLeft className="ml-1 h-3 w-3 rotate-180" />
+                                        </Button>
+                                    </div>
                                 </AccordionTrigger>
                                 <AccordionContent>
                                     <Table>

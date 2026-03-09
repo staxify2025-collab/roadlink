@@ -1,17 +1,28 @@
-
 "use client";
 import { useState, type ChangeEvent, useEffect } from 'react';
+import { format } from "date-fns";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
-import { ClipboardEdit, Download, CalendarDays, CloudSun, Users, Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit, FileDown } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { Badge } from "@/components/ui/badge";
+import { 
+  ClipboardEdit, Download, CalendarDays, CloudSun, Users, 
+  Shovel, BarChart3, AlertTriangle, Save, Loader2, Edit, FileDown,
+  CalendarIcon, Plus, Trash2 
+} from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { saveAldotForm, updateAldotForm } from '@/services/firestoreService';
+import { useAuth } from '@/contexts/AuthContext';
 import type { AldotFormData } from '@/types/forms';
 import { useRouter } from 'next/navigation';
+import { cn } from "@/lib/utils";
 
 interface AldotBc101FormProps {
   initialData?: AldotFormData | null;
@@ -51,14 +62,60 @@ const defaultFormData: Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'> = {
   inspectorName: '',
 };
 
+const DAY_OPTIONS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEATHER_OPTIONS = ["Clear", "Cloudy", "Partly Cloudy", "Rain", "Snow", "Windy"];
+const TEMP_OPTIONS = Array.from({ length: 141 }, (_, i) => (i - 10).toString()); // -10 to 130
+const PERSONNEL_OPTIONS = [
+  { value: "Joshua Jackson", label: "Joshua Jackson" },
+  { value: "Rusty Jones", label: "Rusty Jones" },
+  { value: "Chris Trawick", label: "Chris Trawick" },
+  { value: "Tyler Larsen", label: "Tyler Larsen" },
+  { value: "Morgan Curtis", label: "Morgan Curtis" },
+];
+const EQUIPMENT_OPTIONS = [
+  "Paver", "Motor Grader", "Backhoe", "Power Broom", 
+  "Roller", "Distributor", "Water Truck", "Pick ups"
+];
+
+type EquipmentEntry = { type: string; count: number };
+
+const parseEquipmentString = (str: string): EquipmentEntry[] => {
+  if (!str) return [];
+  try {
+      const lines = str.split("\n");
+      return lines.map(line => {
+           const [type, countStr] = line.split(" x");
+           if (type && countStr) {
+               return { type: type.trim(), count: parseInt(countStr) || 1 };
+           }
+           return { type: line.trim(), count: 1 };
+      }).filter(e => e.type);
+  } catch(e) {
+      return [];
+  }
+}
+
+const parseEngineeringString = (str: string): string[] => {
+  if (!str) return [];
+  return str.split(",").map(s => s.trim()).filter(Boolean);
+};
+
 const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, formId: propFormId = null }) => {
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   const [isSaving, setIsSaving] = useState(false);
   
   const [formData, setFormData] = useState<Omit<AldotFormData, 'id' | 'createdAt' | 'updatedAt'>>(defaultFormData);
+
+  // Advanced UI States
+  const [dateObj, setDateObj] = useState<Date | undefined>(undefined);
+  const [engineeringPersonnelArr, setEngineeringPersonnelArr] = useState<string[]>([]);
+  const [equipmentEntries, setEquipmentEntries] = useState<EquipmentEntry[]>([]);
+  const [newEqType, setNewEqType] = useState<string>("");
+  const [newEqCount, setNewEqCount] = useState<string>("1");
 
   useEffect(() => {
     if (initialData && propFormId) {
@@ -66,10 +123,29 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       setFormData(dataToSet);
       setFormId(propFormId);
       setIsEditMode(true);
+
+      if (dataToSet.date) {
+        const parsed = new Date(dataToSet.date);
+        if (!isNaN(parsed.getTime())) {
+          setDateObj(parsed);
+        }
+      }
+      
+      if (dataToSet.engineeringPersonnel) {
+        setEngineeringPersonnelArr(parseEngineeringString(dataToSet.engineeringPersonnel));
+      }
+
+      if (dataToSet.equipment) {
+        setEquipmentEntries(parseEquipmentString(dataToSet.equipment));
+      }
+
     } else {
       setFormData(defaultFormData);
       setFormId(null);
       setIsEditMode(false);
+      setDateObj(undefined);
+      setEngineeringPersonnelArr([]);
+      setEquipmentEntries([]);
     }
   }, [initialData, propFormId]);
   
@@ -84,7 +160,8 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           variant: "default",
         });
       } else {
-        const newId = await saveAldotForm(formData);
+        if (!tenantId) throw new Error("No active tenant configuration found.");
+        const newId = await saveAldotForm(formData, tenantId);
         if (newId) {
           setFormId(newId);
           setIsEditMode(true);
@@ -95,13 +172,12 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           router.replace(`/aldot-bc-101/edit/${newId}`, { scroll: false });
         }
       }
-    } catch(error) {
-      console.error('Save Error:', error);
-      const errorMessage = error instanceof Error ? error.message : "Could not save the form to the cloud.";
+    } catch (error) {
+      console.error("Error saving form:", error);
       toast({
-        variant: 'destructive',
-        title: "Save Error",
-        description: `An unexpected error occurred: ${errorMessage}`,
+        title: "Error",
+        description: "There was a problem saving the form.",
+        variant: "destructive",
       });
     } finally {
       setIsSaving(false);
@@ -113,37 +189,71 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleDownload = () => {
-    const dataToDownload = { ...formData, id: formId, createdAt: initialData?.createdAt, updatedAt: initialData?.updatedAt || new Date() };
-    const jsonData = JSON.stringify(dataToDownload, null, 2);
-    const blob = new Blob([jsonData], { type: 'application/json' });
+  const handleSelectChange = (name: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleDateSelect = (date: Date | undefined) => {
+    setDateObj(date);
+    if (date) {
+      setFormData(prev => ({ ...prev, date: format(date, "MM/dd/yyyy") }));
+    } else {
+      setFormData(prev => ({ ...prev, date: "" }));
+    }
+  };
+
+  const handleEngineeringChange = (selected: string[]) => {
+    setEngineeringPersonnelArr(selected);
+    setFormData(prev => ({ ...prev, engineeringPersonnel: selected.join(", ") }));
+  };
+
+  const addEquipment = () => {
+    if (!newEqType || !newEqCount) return;
+    const newEntries = [...equipmentEntries, { type: newEqType, count: parseInt(newEqCount) || 1 }];
+    setEquipmentEntries(newEntries);
+    
+    // Format clearly for the string field (e.g. "Paver x1\nRoller x2")
+    const formattedString = newEntries.map(e => `${e.type} x${e.count}`).join("\n");
+    setFormData(prev => ({ ...prev, equipment: formattedString }));
+    
+    setNewEqType("");
+    setNewEqCount("1");
+  };
+
+  const removeEquipment = (index: number) => {
+    const newEntries = [...equipmentEntries];
+    newEntries.splice(index, 1);
+    setEquipmentEntries(newEntries);
+    const formattedString = newEntries.map(e => `${e.type} x${e.count}`).join("\n");
+    setFormData(prev => ({ ...prev, equipment: formattedString }));
+  };
+
+  const downloadJson = (data: any, filename: string) => {
+    const jsonString = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonString], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
-    const dateForFile = formData.date ? formData.date.replace(/[^a-z0-9]/gi, '-') : new Date().toISOString().split('T')[0];
-    const projectForFile = formData.projectName.replace(/[^a-z0-9]/gi, '_').toLowerCase() || "form_bc101";
-    link.download = `aldot_bc101_${projectForFile}_${dateForFile}${formId ? `_id-${formId}` : ''}.json`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast({
-      title: "Form Data Downloading",
-      description: "ALDOT BC-101 form data is downloading as JSON.",
-    });
+  };
+
+  const handleDownload = () => {
+    downloadJson(formData, `ALDOT_BC101_${formData.date || 'draft'}.json`);
   };
 
   const handleDownloadPdf = () => {
     if (formId) {
-      const printUrl = `/aldot-bc-101/${formId}/print`;
-      window.open(printUrl, '_blank');
+      window.open(`/aldot-bc-101/${formId}/print`, '_blank');
     }
   };
-  
-  const cardTitle = isEditMode ? "Edit Inspector Daily Report" : "Inspector Daily Report";
+
+  const cardTitle = isEditMode ? `Edit ALDOT BC-101: ${formData.projectName || 'Draft'}` : "Inspector's Daily Report";
 
   return (
-    <Card className="w-full max-w-4xl mx-auto shadow-lg">
+    <Card className="shadow-lg mb-8 max-w-5xl mx-auto border-t-4 border-t-primary">
       <CardHeader>
         <div className="flex items-center gap-3">
           <ClipboardEdit className="h-8 w-8 text-primary" />
@@ -157,6 +267,8 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
       </CardHeader>
       <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
         <CardContent className="space-y-8">
+          
+          {/* Project & Date Information */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-secondary" /> Project & Date Information</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -164,38 +276,101 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
                 <Label htmlFor="projectName">Project Name/Number</Label>
                 <Input id="projectName" name="projectName" value={formData.projectName} onChange={handleInputChange} required />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="date">Date</Label>
-                <Input id="date" name="date" type="text" value={formData.date} onChange={handleInputChange} placeholder="e.g. July 28, 2024" required />
+              
+              <div className="space-y-1 flex flex-col">
+                <Label htmlFor="date" className="block mb-[0.1rem]">Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant={"outline"}
+                      className={cn(
+                        "w-full justify-start text-left font-normal h-10",
+                        !dateObj && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateObj ? format(dateObj, "PPP") : <span>Pick a date</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 border">
+                    <Calendar
+                      mode="single"
+                      selected={dateObj}
+                      onSelect={handleDateSelect}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                {/* Hidden input to ensure required form validation passes if needed, though handled by handler */}
+                <input type="hidden" name="date" value={formData.date} required />
               </div>
+
               <div className="space-y-1">
                 <Label htmlFor="dayOfWeek">Day of Week</Label>
-                <Input id="dayOfWeek" name="dayOfWeek" value={formData.dayOfWeek} onChange={handleInputChange} placeholder="e.g. Sunday" />
+                <Select value={formData.dayOfWeek} onValueChange={(v) => handleSelectChange('dayOfWeek', v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select day" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DAY_OPTIONS.map(day => (
+                      <SelectItem key={day} value={day}>{day}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </div>
           <Separator />
 
+          {/* Weather & Work Schedule */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><CloudSun className="h-5 w-5 text-secondary" /> Weather & Work Schedule</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="weather">Weather Conditions</Label>
-                <Input id="weather" name="weather" value={formData.weather} onChange={handleInputChange} placeholder="e.g., Sunny, Cloudy" />
+                <Select value={formData.weather} onValueChange={(v) => handleSelectChange('weather', v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select weather" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WEATHER_OPTIONS.map(w => (
+                      <SelectItem key={w} value={w}>{w}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempHigh">Temp. High (°F)</Label>
-                <Input id="tempHigh" name="tempHigh" type="text" value={formData.tempHigh} onChange={handleInputChange} placeholder="e.g., 85" />
+                <Select value={formData.tempHigh} onValueChange={(v) => handleSelectChange('tempHigh', v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Temp" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {TEMP_OPTIONS.map(t => (
+                      <SelectItem key={t} value={t}>{t}°F</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tempLow">Temp. Low (°F)</Label>
-                <Input id="tempLow" name="tempLow" type="text" value={formData.tempLow} onChange={handleInputChange} placeholder="e.g., 65" />
+                <Select value={formData.tempLow} onValueChange={(v) => handleSelectChange('tempLow', v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Temp" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {TEMP_OPTIONS.map(t => (
+                      <SelectItem key={t} value={t}>{t}°F</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
                <div className="space-y-1">
                 <Label htmlFor="workDayNumber">Work Day No.</Label>
                 <Input id="workDayNumber" name="workDayNumber" type="text" value={formData.workDayNumber} onChange={handleInputChange} placeholder="e.g., 15" />
               </div>
             </div>
+            
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
               <div className="space-y-1">
                 <Label htmlFor="timeWorkStarted">Time Work Started</Label>
@@ -213,6 +388,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
+          {/* Contractor & Personnel */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-secondary" /> Contractor & Personnel</h3>
             <div className="space-y-1 mb-4">
@@ -242,10 +418,16 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
                 <Input id="contractorUnskilledLaborers" name="contractorUnskilledLaborers" type="number" value={formData.contractorUnskilledLaborers} onChange={handleInputChange} min="0" />
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
               <div className="space-y-1 md:col-span-1">
                 <Label htmlFor="engineeringPersonnel">Engineering Personnel</Label>
-                <Textarea id="engineeringPersonnel" name="engineeringPersonnel" value={formData.engineeringPersonnel} onChange={handleInputChange} rows={2} placeholder="Names or count"/>
+                <MultiSelect
+                  options={PERSONNEL_OPTIONS}
+                  selected={engineeringPersonnelArr}
+                  onChange={handleEngineeringChange}
+                  placeholder="Select personnel..."
+                />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="eiHours">E&I Hours</Label>
@@ -259,17 +441,66 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
+          {/* Operations & Materials */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><Shovel className="h-5 w-5 text-secondary" /> Operations & Materials</h3>
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div className="space-y-1">
                 <Label htmlFor="workPerformed">Details of Daily Operations</Label>
                 <Textarea id="workPerformed" name="workPerformed" value={formData.workPerformed} onChange={handleInputChange} rows={5} required />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="equipment">Equipment on Site</Label>
-                <Textarea id="equipment" name="equipment" value={formData.equipment} onChange={handleInputChange} rows={3} />
+
+              {/* Advanced Equipment Section */}
+              <div className="space-y-3 bg-muted/30 p-4 rounded-lg border">
+                <Label>Equipment on Site</Label>
+                
+                {equipmentEntries.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {equipmentEntries.map((eq, idx) => (
+                      <Badge key={idx} variant="secondary" className="px-3 py-1 text-sm bg-white dark:bg-zinc-800 border-zinc-200">
+                        {eq.type}
+                        <Badge className="ml-2 bg-primary/20 text-primary hover:bg-primary/20">{eq.count}</Badge>
+                        <button
+                          type="button"
+                          onClick={() => removeEquipment(idx)}
+                          className="ml-2 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1 space-y-1">
+                    <Label className="text-xs text-muted-foreground">Equipment Type</Label>
+                    <Select value={newEqType} onValueChange={setNewEqType}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select type..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EQUIPMENT_OPTIONS.map(opt => (
+                          <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-24 space-y-1">
+                    <Label className="text-xs text-muted-foreground">Quantity</Label>
+                    <Input 
+                      type="number" 
+                      min="1" 
+                      value={newEqCount} 
+                      onChange={(e) => setNewEqCount(e.target.value)} 
+                    />
+                  </div>
+                  <Button type="button" variant="secondary" onClick={addEquipment} disabled={!newEqType}>
+                    <Plus className="h-4 w-4 mr-1" /> Add
+                  </Button>
+                </div>
               </div>
+
               <div className="space-y-1">
                 <Label htmlFor="materialsReceived">Materials Received (Type & Quantity)</Label>
                 <Textarea id="materialsReceived" name="materialsReceived" value={formData.materialsReceived} onChange={handleInputChange} rows={3} />
@@ -278,6 +509,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
 
+          {/* Daily Totals */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><BarChart3 className="h-5 w-5 text-secondary" /> Daily Totals & Quantities</h3>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -309,6 +541,7 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
           </div>
           <Separator />
           
+          {/* Issues */}
           <div>
             <h3 className="text-lg font-medium mb-3 flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-secondary" /> Issues & Inspector</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -344,5 +577,3 @@ const AldotBc101Form: React.FC<AldotBc101FormProps> = ({ initialData = null, for
 };
 
 export default AldotBc101Form;
-
-    

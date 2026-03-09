@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRouter } from 'next/navigation';
 import { Progress } from './ui/progress';
+import { useAuth } from '@/contexts/AuthContext';
 import type { VideoReportDocument, VideoReportData } from '@/types/forms';
 import { analyzeVideoReport } from '@/ai/flows/analyze-video-report-flow';
 import { uploadPhoto } from '@/lib/upload';
@@ -44,6 +45,7 @@ export default function VideoReportForm({ initialData = null, formId: propFormId
 
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
 
   useEffect(() => {
     if (initialData && propFormId) {
@@ -154,7 +156,8 @@ export default function VideoReportForm({ initialData = null, formId: propFormId
             await updateVideoReport(formId, reportData);
             toast({ title: "Report Updated", description: "Your video report has been updated." });
         } else {
-            const newId = await saveVideoReport(reportData);
+            if (!tenantId) throw new Error("No active tenant configuration found.");
+            const newId = await saveVideoReport(reportData, tenantId);
             toast({ title: "Report Saved", description: "New video report created." });
             router.push(`/video-report/edit/${newId}`);
         }

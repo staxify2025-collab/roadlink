@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { Download, RefreshCw, Save, Loader2, Edit, FileDown } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from '@/contexts/AuthContext';
 import { saveFieldBookEntry, updateFieldBookEntry } from '@/services/firestoreService';
 import type { FieldBookRow, FieldBookEntryDocument } from '@/types/forms';
 import { useRouter } from 'next/navigation';
@@ -79,6 +80,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
   const [rows, setRows] = useState<FieldBookRow[]>(generateInitialRows(70));
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
   const [formId, setFormId] = useState<string | null>(propFormId);
   const [isEditMode, setIsEditMode] = useState(!!(propFormId && initialData));
   const [isSaving, setIsSaving] = useState(false);
@@ -155,6 +157,11 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
       setIsSaving(false);
       return;
     }
+    if (!tenantId) {
+      toast({ title: "Error", description: "You must be signed in with a valid tenant to save data.", variant: "destructive" });
+      setIsSaving(false);
+      return;
+    }
     
     const payload = { projectName, rows: nonEmptyRowsData, entryType: 'summary' as const };
     
@@ -163,7 +170,7 @@ const FieldBookTableSummary: FC<FieldBookTableSummaryProps> = ({ initialData = n
             await updateFieldBookEntry(formId, payload, "fieldBookSummaryEntries");
             toast({ title: "Entry Updated!", description: "Field book summary has been successfully updated." });
         } else {
-            const newId = await saveFieldBookEntry(payload, "fieldBookSummaryEntries");
+            const newId = await saveFieldBookEntry(payload, "fieldBookSummaryEntries", tenantId);
             if (newId) {
                 setFormId(newId);
                 setIsEditMode(true);

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useRouter } from 'next/navigation';
 import { Progress } from './ui/progress';
+import { useAuth } from '@/contexts/AuthContext';
 import type { RoadAssessmentData, RoadAssessmentDocument } from '@/types/forms';
 import { analyzeRoadVideo, type AnalyzeRoadVideoOutput } from '@/ai/flows/analyze-road-video-flow';
 import { uploadPhoto } from '@/lib/upload';
@@ -43,6 +44,7 @@ export default function RoadAssessmentForm({ initialData = null, formId: propFor
   
   const { toast } = useToast();
   const router = useRouter();
+  const { tenantId } = useAuth();
 
   useEffect(() => {
     if (initialData && propFormId) {
@@ -114,7 +116,8 @@ export default function RoadAssessmentForm({ initialData = null, formId: propFor
             await updateRoadAssessment(formId, reportData);
             toast({ title: "Assessment Updated", description: "Your road assessment has been updated." });
         } else {
-            const newId = await saveRoadAssessment(reportData);
+            if (!tenantId) throw new Error("No active tenant configuration found.");
+            const newId = await saveRoadAssessment(reportData, tenantId);
             setFormId(newId);
             setIsEditMode(true);
             toast({ title: "Assessment Saved", description: "New road assessment created." });

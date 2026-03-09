@@ -1,9 +1,22 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Any authenticated user can upload/download
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+    // Allow logged-in users to access files in their company's directories.
+    // Supports both 'uploads' and the new 'tickets' directory.
+    match /{dirName}/{tenantId}/{allPaths=**} {
+      allow read, write: if request.auth != null && (
+        dirName in ['uploads', 'tickets'] &&
+        (
+          tenantId == request.auth.token.tenantID ||
+          // Fallback for cases where tenantID might not be in token yet
+          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.tenantId == tenantId
+        )
+      );
+    }
+    
+    // Legacy support for rules checking resource.data.companyId
+    match /uploads/{companyId}/{allPaths=**} {
+      allow read, write: if request.auth != null && resource.data.companyId == companyId;
     }
   }
 }

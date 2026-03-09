@@ -12,10 +12,10 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const OcrInputSchema = z.object({
-  storagePath: z
-    .string()
+  storagePaths: z
+    .array(z.string())
     .describe(
-      "The full path to an image file in Firebase Storage (e.g., 'ocr-scans/your-image.jpg')."
+      "An array of full paths to image files in Firebase Storage (e.g., ['ocr-scans/left.jpg', 'ocr-scans/right.jpg'])."
     ),
 });
 export type OcrInput = z.infer<typeof OcrInputSchema>;
@@ -50,21 +50,25 @@ const prompt = ai.definePrompt({
   input: {schema: OcrInputSchema},
   output: {schema: OcrResultSchema},
   prompt: `You are an expert at reading handwritten field notes from road construction projects.
-Your task is to perform OCR on the provided image and extract the data into a structured JSON format.
+Your task is to perform OCR on the provided images and extract the data into a structured JSON format.
 
-The image contains a field book with columns like:
-'STA 1', 'STA 2', 'Length', 'Width', 'SY', 'TICKET #', 'TONS', 'TOTAL TONS', 'LBS', 'RATE (lbs/SY)', 'REMARKS'.
+Crucially, **the physical field book often spans two pages (left and right) for a single continuous row of data.**
+Depending on how the user took pictures, consecutive images might represent "Left Page" then "Right Page", or a single wide image could represent the entire spread. Usually, columns like 'STA 1', 'STA 2', 'Length', 'Width', 'SY' are on the LEFT page, while 'TICKET #', 'TONS', 'LBS', 'RATE', and 'REMARKS' are on the RIGHT page.
 
-Carefully read each row of the handwritten notes and extract the values for each column.
+Your job is to read across these images chronologically and piece them together into complete rows. Combine left-side data with matching right-side data based on visual row alignment and chronological sequence.
+
+Carefully extract the values for each column.
 - If a cell is empty, omit the field or provide an empty string.
 - Pay close attention to numbers, decimal points, and station notation (e.g., "100+50").
 - The 'TOTAL TONS' column is a summary column and should be ignored for individual row extraction.
 - LBS and RATE are often calculated, so focus on extracting the primary data points (stations, length, width, sy, ticket, tons, remarks).
 
-Image of handwritten notes: {{media url=(firebase_storage_uri storagePath)}}
+Images mapping to the field book (provided in sequential order): 
+{{#each storagePaths}}
+Image: {{media url=(firebase_storage_uri this)}}
+{{/each}}
 
-Respond with a JSON object that strictly follows the output schema, containing an array of the extracted rows.
-`,
+Respond with a JSON object that strictly follows the output schema, containing an array of the extracted continuous rows.`,
 });
 
 const readHandwrittenNotesFlow = ai.defineFlow(
@@ -74,8 +78,8 @@ const readHandwrittenNotesFlow = ai.defineFlow(
     outputSchema: OcrResultSchema,
   },
   async (input: OcrInput) => {
-    if (!input.storagePath) {
-        throw new Error('Firebase Storage path is required.');
+    if (!input.storagePaths || input.storagePaths.length === 0) {
+        throw new Error('Firebase Storage paths are required.');
     }
 
     const {output} = await prompt(input);

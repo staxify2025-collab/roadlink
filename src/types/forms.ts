@@ -18,13 +18,14 @@ export interface FieldBookRow {
   totalTons: string; 
   lbs: string;
   rate: string;
-  remarks: string;
+  [key: string]: any;
 }
 
 // Represents a Field Book document stored in Firestore (for both standard and summary)
 // Rows stored in Firestore should not have the client-side 'id'
 export interface FieldBookEntryData {
   projectName: string; 
+  tenantId?: string;
   rows: Omit<FieldBookRow, 'id' | 'totalTons'>[];
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -39,6 +40,7 @@ export interface FieldBookEntryDocument extends FieldBookEntryData {
 export interface AldotFormData {
   id: string; // Firestore document ID, added when fetching
   projectName: string;
+  tenantId?: string;
   date: string; // Stored and retrieved as a string
   dayOfWeek: string;
   weather: string;
@@ -82,6 +84,7 @@ export interface PhotoAttachment {
 
 export interface ProjectPhotosData {
   projectName: string;
+  tenantId?: string;
   attachments: Omit<PhotoAttachment, 'id' | 'fileUrl'>[];
   createdAt?: any;
   updatedAt?: any;
@@ -95,6 +98,7 @@ export interface ProjectPhotosDocument extends ProjectPhotosData {
 // For VideoReportForm component
 export interface VideoReportData {
   projectName: string;
+  tenantId?: string;
   reportDate: string; // ISO String
   inspectorName: string;
   videoUrl: string;
@@ -115,10 +119,12 @@ export interface StripeQuantitiesRow {
   mileage: string;
   type: string;
   color: string;
+  [key: string]: any;
 }
 
 export interface StripeQuantitiesData {
     projectName: string;
+    tenantId?: string;
     reportDate: string;
     rows: Omit<StripeQuantitiesRow, 'id'>[];
     createdAt: Timestamp;
@@ -132,6 +138,7 @@ export interface StripeQuantitiesDocument extends StripeQuantitiesData {
 // For RoadAssessmentForm
 export interface RoadAssessmentData {
   projectName: string;
+  tenantId?: string;
   reportDate: string; // ISO String
   inspectorName: string;
   videoUrl: string;
@@ -144,11 +151,31 @@ export interface RoadAssessmentDocument extends RoadAssessmentData {
 }
 
 
+// For Delivery Tickets
+export interface DeliveryTicketData {
+  projectName: string;
+  tenantId?: string;
+  ticketNumber: string;
+  reportDate: string; // ISO String
+  tons: string;
+  imageUrl: string;
+  storagePath: string;
+  vendor?: string;
+  materialType?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface DeliveryTicketDocument extends DeliveryTicketData {
+  id: string; // Firestore document ID
+}
+
+
 // This is the unified, simplified type for the dashboard.
 // It only contains the fields absolutely necessary for display, reducing complexity.
 export type DashboardEntry = {
     id: string;
-    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities' | 'Road Assessment' | 'Project Photos';
+    type: 'ALDOT BC-101' | 'Field Book' | 'Video Report' | 'Stripe Quantities' | 'Road Assessment' | 'Project Photos' | 'Delivery Ticket';
     projectName: string;
     updatedAt: Timestamp;
 } & (
@@ -157,7 +184,8 @@ export type DashboardEntry = {
     { type: 'Video Report', videoUrl: string } |
     { type: 'Stripe Quantities', rowCount: number, totalMileage: number } |
     { type: 'Road Assessment', videoUrl: string } |
-    { type: 'Project Photos', attachmentCount: number }
+    { type: 'Project Photos', attachmentCount: number } |
+    { type: 'Delivery Ticket', ticketNumber: string, tons: string }
 );
 
 export type OcrFieldBookData = OcrResult;

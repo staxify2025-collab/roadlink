@@ -134,7 +134,7 @@ export default function PrintFieldBookSummaryPage() {
                 <tr key={rowIndex} className={isSummaryRow ? 'summary-row' : ''}>
                   <td>{originalIndex + 1}</td>
                   {columns.map(col => (
-                    <td key={col.key}>{row[col.key as keyof FieldBookRow] || ''}</td>
+                    <td key={col.key}>{(row as any)[col.key] || ''}</td>
                   ))}
                 </tr>
               )

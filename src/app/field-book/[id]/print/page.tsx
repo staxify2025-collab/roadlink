@@ -130,7 +130,7 @@ export default function PrintFieldBookPage() {
               <tr key={rowIndex}>
                 <td>{entry.rows.findIndex(r => r === row) + 1}</td>
                 {columns.map(col => (
-                  <td key={col.key}>{row[col.key as keyof FieldBookRow] || ''}</td>
+                  <td key={col.key}>{(row as any)[col.key] || ''}</td>
                 ))}
               </tr>
             ))}
